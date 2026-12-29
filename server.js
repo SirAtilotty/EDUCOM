@@ -1565,6 +1565,7 @@ const CONTENT_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 };
 const staticFiles = new Map();
@@ -1579,7 +1580,7 @@ staticFiles.set('/', staticFiles.get('/index.html'));
 // img-src data: kullanıcının seçtiği sohbet arka planı içindir; fotoğraf telefonda kalır, sunucuya gitmez.
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
 };
@@ -1603,7 +1604,8 @@ async function handle(req, res) {
   }
   const file = req.method === 'GET' && staticFiles.get(url.pathname);
   if (!file) throw new HttpError(404, 'notFound');
-  res.writeHead(200, { 'Content-Type': file.type, 'Cache-Control': 'no-cache' });
+  // Yazı tipi hiç değişmez, her açılışta yeniden inmesin.
+  res.writeHead(200, { 'Content-Type': file.type, 'Cache-Control': file.type === 'font/woff2' ? 'public, max-age=31536000, immutable' : 'no-cache' });
   res.end(file.content);
 }
 

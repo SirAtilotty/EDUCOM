@@ -92,17 +92,32 @@
     <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.5 12.4 19a5 5 0 0 1-7-7l8-8a3.3 3.3 0 0 1 4.7 4.7l-7.9 7.9a1.7 1.7 0 0 1-2.4-2.4L15 7"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.9-7 9.5-4.1-1.6-7-5.2-7-9.5V6z"/><path d="m9 12 2.2 2.2L15 10.4"/></symbol>
-    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
     <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1L4.5 9.5"/><path d="M4.5 4.8v4.7h4.7"/></symbol>
+    <!-- Ders simgeleri: app.js'deki SUBJECT_LOOKS listesiyle eşleşir. -->
+    <symbol id="i-s-edebiyat" viewBox="0 0 24 24"><path d="M5 19.5C5.5 11 11 5 19.5 4c0 7.5-4 12-11.5 12.5"/><path d="M5 20 13 11"/></symbol>
+    <symbol id="i-s-matematik" viewBox="0 0 24 24"><path d="M3.5 13H6l3 6L13 5h7.5"/><path d="m14.5 11 5 6M19.5 11l-5 6"/></symbol>
+    <symbol id="i-s-fizik" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.2" ry="3.7" transform="rotate(45 12 12)"/><ellipse cx="12" cy="12" rx="9.2" ry="3.7" transform="rotate(-45 12 12)"/><circle cx="12" cy="12" r=".9"/></symbol>
+    <symbol id="i-s-kimya" viewBox="0 0 24 24"><path d="M9 3.5h6M10.2 3.5v6L5 18.3a1.6 1.6 0 0 0 1.4 2.4h11.2a1.6 1.6 0 0 0 1.4-2.4L13.8 9.5v-6"/><path d="M7.7 14.5h8.6"/></symbol>
+    <symbol id="i-s-biyoloji" viewBox="0 0 24 24"><path d="M6.5 18.5C3 11 9 4.5 20 4.5c0 11-6 17-13.5 14z"/><path d="M4.5 20.5c2-5 5-8 9.5-10"/></symbol>
+    <symbol id="i-s-tarih" viewBox="0 0 24 24"><path d="m4 9 8-5 8 5zM6 12v5M10 12v5M14 12v5M18 12v5M4 20h16"/></symbol>
+    <symbol id="i-s-inkilap" viewBox="0 0 24 24"><path d="M5.5 21V4M5.5 4.5h13L16 9l2.5 4.5h-13"/></symbol>
+    <symbol id="i-s-cografya" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3.4 3.4 3.4 13.6 0 17M12 3.5c-3.4 3.4-3.4 13.6 0 17"/></symbol>
+    <symbol id="i-s-dil" viewBox="0 0 24 24"><path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v9a1.5 1.5 0 0 1-1.5 1.500h-7l-4.5 4v-4H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.500z"/><path d="m9.3 13.3 2.7-6 2.7 6M10.2 11.300h3.6"/></symbol>
+    <symbol id="i-s-genel" viewBox="0 0 24 24"><path d="M7 4h11.500v16.500H7A1.8 1.8 0 0 1 5.2 18.700V5.800A1.8 1.8 0 0 1 7 4z"/><path d="M5.2 18.700A1.8 1.8 0 0 1 7 16.900h11.500M9 8h6"/></symbol>
   </svg>
 
   <main id="auth" class="auth" hidden>
-    <div class="brand">
-      <img src="/icon.svg" alt="" width="76" height="76">
+    <!-- Açılışta çizilen amblem giriş ekranında yerinde kalır. -->
+    <div class="auth-cover">
+      <div class="auth-seal" aria-hidden="true"></div>
       <h1>EDUCOM <small class="beta">(beta)</small></h1>
-      <p class="hint" data-i18n="tagline"></p>
+      <p data-i18n="tagline"></p>
     </div>
+    <div class="auth-main">
     <form id="login-form" class="auth-form">
+      <h2 data-i18n="login"></h2>
       <label><span data-i18n="username"></span> <input name="username" autocomplete="username" autocapitalize="none" required></label>
       <label><span data-i18n="password"></span> <input name="password" type="password" autocomplete="current-password" required></label>
       <p class="error" role="alert"></p>
@@ -121,17 +136,27 @@
       <button type="button" class="link" id="show-login" data-i18n="haveAccount"></button>
     </form>
     <button type="button" class="link lang-toggle" data-i18n="switchLang"></button>
+    </div>
   </main>
 
   <div id="app" class="app" hidden>
     <aside class="sidebar">
-      <header class="bar brand-bar">
-        <h1>EDUCOM <small class="beta">(beta)</small></h1>
-        <button id="open-new" class="icon-button" data-i18n-title="newChat" data-i18n-aria="newChat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-        <button id="open-admin" class="icon-button admin-only" data-i18n-title="adminPanel" data-i18n-aria="adminPanel"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></button>
-        <button id="open-board" class="icon-button" data-i18n-title="boardSend" data-i18n-aria="boardSend"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg></button>
-        <button id="open-look" class="icon-button" data-i18n-title="appearance" data-i18n-aria="appearance"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg></button>
-        <button id="open-profile" class="avatar-button" data-i18n-title="profile" data-i18n-aria="profile"></button>
+      <!-- Telefonda üst çubuk; geniş ekranda parçaları sol menüye ve sayfa başlığına dağılır (style.css). -->
+      <header class="top">
+        <div class="brand"><img src="/icon.svg" alt="" width="28" height="28"><span>EDUCOM <small class="beta">(beta)</small></span></div>
+        <div class="page-head">
+          <h1 id="page-title"></h1>
+          <button id="open-new" class="primary action"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="newChat"></span></button>
+          <button id="new-homework" class="primary action" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span class="teacher-only" data-i18n="giveHomework"></span><span class="student-only" data-i18n="addOwn"></span></button>
+          <button id="new-question" class="primary action teacher-only" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="addQuestion"></span></button>
+          <button id="new-note" class="primary action teacher-only" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="writeNote"></span></button>
+        </div>
+        <div class="tools">
+          <button id="open-admin" class="tool admin-only" data-i18n-title="adminPanel"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="adminPanel"></span></button>
+          <button id="open-board" class="tool" data-i18n-title="boardSend"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg><span data-i18n="boardSend"></span></button>
+          <button id="open-look" class="tool" data-i18n-title="appearance"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg><span data-i18n="appearance"></span></button>
+          <button id="open-profile" class="tool" data-i18n-title="profile" data-i18n-aria="profile"></button>
+        </div>
       </header>
       <div id="push-banner" class="banner" hidden>
         <span data-i18n="pushQuestion"></span>
@@ -147,16 +172,12 @@
 
       <section id="view-homework" class="view" hidden>
         <div class="view-inner">
-          <div class="view-head">
-            <h2 data-i18n="tabHomework"></h2>
-            <button id="new-homework" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span class="teacher-only" data-i18n="giveHomework"></span><span class="student-only" data-i18n="addOwn"></span></button>
-          </div>
           <p id="homework-error" class="error" role="alert"></p>
-          <ul id="homework-list" class="cards"></ul>
+          <div id="homework-list" class="groups"></div>
           <p id="no-homework" class="empty" data-i18n="noHomework" hidden></p>
           <details id="homework-past" class="past" hidden>
             <summary data-i18n="pastHomework"></summary>
-            <ul id="homework-past-list" class="cards"></ul>
+            <ul id="homework-past-list" class="list"></ul>
           </details>
         </div>
       </section>
@@ -165,64 +186,55 @@
         <div class="view-inner">
           <p id="quiz-error" class="error" role="alert"></p>
           <div id="quiz-home">
+            <button type="button" id="mistakes-open" class="row boxed student-only"><span class="subject-tile plain-tile"><svg class="icon" aria-hidden="true"><use href="#i-retry"/></svg></span><span class="row-text"><strong data-i18n="mistakes"></strong><small data-i18n="mistakesShort"></small></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg></button>
             <div class="view-head">
               <h2 id="quiz-title"></h2>
               <select id="quiz-grade" class="teacher-only" data-i18n-aria="grade"></select>
-              <button id="new-question" class="primary teacher-only"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="addQuestion"></span></button>
             </div>
-            <p class="hint" data-i18n="quizHelp"></p>
-            <ul id="quiz-subjects" class="subjects"></ul>
+            <ul id="quiz-subjects" class="list columns"></ul>
             <p id="no-questions" class="empty" data-i18n="noQuestions" hidden></p>
           </div>
           <div id="quiz-mistakes" hidden>
-            <div class="view-head">
+            <div class="view-head sub">
               <button type="button" id="mistakes-back" class="icon-button" data-i18n-title="backToSubjects" data-i18n-aria="backToSubjects"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
               <h2 data-i18n="mistakes"></h2>
             </div>
             <p class="hint" data-i18n="mistakesHelp"></p>
-            <ul id="mistakes-subjects" class="subjects"></ul>
+            <ul id="mistakes-subjects" class="list columns"></ul>
             <p id="no-mistakes" class="empty" data-i18n="noMistakes" hidden></p>
           </div>
           <div id="quiz-units" hidden>
-            <div class="view-head">
+            <div class="view-head sub">
               <button type="button" id="units-back" class="icon-button" data-i18n-title="backToSubjects" data-i18n-aria="backToSubjects"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
               <h2 id="units-subject"></h2>
-              <button id="new-question-unit" class="primary teacher-only"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="addQuestion"></span></button>
+              <button id="new-question-unit" class="primary action teacher-only"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="addQuestion"></span></button>
             </div>
+            <ol id="units-list" class="list"></ol>
             <p id="units-source" class="hint"></p>
-            <ol id="units-list" class="units"></ol>
           </div>
           <div id="quiz-run" hidden>
-            <div class="view-head">
+            <div class="view-head sub">
               <button type="button" id="quiz-back" class="icon-button" data-i18n-title="backToUnits" data-i18n-aria="backToUnits"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
               <h2 id="quiz-subject"></h2>
               <span id="quiz-progress" class="hint"></span>
             </div>
-            <div class="progress" aria-hidden="true"><span id="quiz-bar"></span></div>
+            <div id="quiz-bar" class="quiz-bar" aria-hidden="true"></div>
             <div id="quiz-card" class="card quiz-card"></div>
           </div>
         </div>
-        <button type="button" id="mistakes-open" class="primary student-only" data-i18n="mistakes"></button>
       </section>
 
       <section id="view-notes" class="view" hidden>
         <div class="view-inner">
-          <div class="view-head">
-            <h2 data-i18n="progressNotes"></h2>
-            <button id="new-note" class="primary teacher-only"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="writeNote"></span></button>
-          </div>
           <p id="notes-help" class="hint"></p>
           <p id="notes-error" class="error" role="alert"></p>
-          <ul id="notes-list" class="cards"></ul>
+          <ul id="notes-list" class="list"></ul>
           <p id="no-notes" class="empty" data-i18n="noNotes" hidden></p>
         </div>
       </section>
 
       <section id="view-admin" class="view" hidden>
         <div class="view-inner">
-          <div class="view-head">
-            <h2 data-i18n="adminPanel"></h2>
-          </div>
           <p id="admin-error" class="error" role="alert"></p>
           <form id="invite-form" class="card">
             <h3 data-i18n="makeCodes"></h3>
@@ -269,7 +281,7 @@
 
     <section id="chat" class="chat">
       <div id="no-chat" class="empty no-chat">
-        <img src="/icon.svg" alt="" width="64" height="64">
+        <svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>
         <p data-i18n="pickChat"></p>
       </div>
       <div id="chat-open" class="chat-open" hidden>

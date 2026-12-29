@@ -85,6 +85,17 @@ function avatar(name, id, group = false) {
   return h('span', { className: `avatar ${group ? 'hue-group' : hue(id)}`, textContent: initials(name), ariaHidden: 'true' });
 }
 
+// Her dersin tek bir rengi ve simgesi var; ödevde, tekrarda ve notlarda aynı görünür. Renkler style.css'de (.s-...).
+const SUBJECT_LOOKS = [[/edebiyat|türk dili/, 'edebiyat'], [/matematik|geometri/, 'matematik'], [/fizik/, 'fizik'], [/kimya/, 'kimya'], [/biyoloji/, 'biyoloji'],
+  [/inkılap/, 'inkilap'], [/tarih/, 'tarih'], [/coğrafya/, 'cografya'], [/ingilizce|almanca|fransızca|yabancı dil/, 'dil']];
+function subjectTile(subject) {
+  const name = subject.toLocaleLowerCase('tr');
+  const key = SUBJECT_LOOKS.find(([pattern]) => pattern.test(name))?.[1] || 'genel';
+  return h('span', { className: `subject-tile s-${key}`, ariaHidden: 'true' }, icon(`s-${key}`));
+}
+// Dilimli çubuk: her dilim bir ünite, bir soru ya da bir seviye. Süs değil ama yanında hep yazısı da olur.
+const segments = (states) => h('span', { className: 'segments', ariaHidden: 'true' }, ...states.map((state) => h('i', { className: state })));
+
 const formError = (form, text) => { form.querySelector('.error').textContent = text; };
 const isVoice = (file) => /\.(webm|ogg|m4a)$/.test(file);
 const isDoc = (file) => /\.(pdf|docx?|xlsx?|pptx?)$/.test(file);
@@ -167,7 +178,7 @@ async function showApp(user) {
 }
 
 function renderMe() {
-  $('open-profile').replaceChildren(avatar(me.name, me.id));
+  $('open-profile').replaceChildren(avatar(me.name, me.id), h('span', { textContent: me.name }));
 }
 
 function authSubmit(form, url) {
@@ -193,16 +204,22 @@ $('show-login').onclick = () => toggleAuth(false);
 addEventListener('hashchange', () => { if (!me) showAuth(); });
 
 // ---- Sekmeler: sohbetler, ödevler, yazılı hazırlık, gelişim notları
+const PAGE_TITLES = { chats: 'tabChats', homework: 'tabHomework', quiz: 'tabQuiz', notes: 'progressNotes', admin: 'adminPanel' };
 function showTab(name) {
   tab = name;
-  for (const button of document.querySelectorAll('.tabs button')) {
-    if (button.dataset.tab === name) button.setAttribute('aria-current', 'page');
+  $('page-title').dataset.i18n = PAGE_TITLES[name];
+  $('page-title').textContent = t(PAGE_TITLES[name]);
+  for (const button of document.querySelectorAll('.tabs button, #open-admin')) {
+    if ((button.dataset.tab || 'admin') === name) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   }
   for (const view of ['chats', 'homework', 'quiz', 'notes', 'admin']) $(`view-${view}`).hidden = view !== name;
   // Diğer sekmeler geniş ekranda tüm genişliği kullanır; açık sohbet arkada okunmuş sayılmasın diye kapanır.
   $('app').classList.toggle('wide', name !== 'chats');
   $('open-new').hidden = name !== 'chats';
+  $('new-homework').hidden = name !== 'homework';
+  $('new-note').hidden = name !== 'notes';
+  showPanelChrome();
   if (name !== 'chats' && current) closeChat();
   pushDepth();
   if (name === 'homework') loadHomework();
@@ -1052,19 +1069,19 @@ async function loadHomework() {
 function homeworkEl(hw) {
   const days = daysUntil(hw.due);
   const exam = hw.kind === 'exam';
-  const when = days < 0 ? t('dueOver') : days === 0 ? t('dueToday') : days === 1 ? t('dueTomorrow') : t('dueIn', { count: days });
-  const state = days < 0 ? 'over' : days <= 1 ? 'soon' : '';
-  return h('li', { className: `card hw ${state}${exam ? ' exam' : ''}` },
-    h('div', { className: 'card-top' },
-      exam ? h('span', { className: 'chip exam-chip', textContent: t('kindExam') }) : '',
-      h('span', { className: 'chip', textContent: hw.subject }),
-      h('span', { className: 'due' }, icon('calendar'), `${dateLabel(hw.due)} · ${when}`)),
-    h('p', { className: 'card-title', textContent: hw.title }),
-    hw.body ? h('p', { className: 'card-body', textContent: hw.body }) : '',
-    ...homeworkTest(hw, exam),
-    h('div', { className: 'card-foot' },
-      h('span', { textContent: hw.own ? t('ownTag') : isTeacher() ? `${hw.className} · ${hw.teacherName}` : hw.teacherName }),
-      hw.own || hw.teacherId === me.id ? deleteButton(() => deleteHomework(hw)) : ''));
+  const who = hw.own ? t('ownTag') : isTeacher() ? `${hw.className} · ${hw.teacherName}` : hw.teacherName;
+  return h('li', { className: `item${days < 0 ? ' over' : ''}` },
+    subjectTile(hw.subject),
+    h('div', { className: 'item-main' },
+      h('div', { className: 'item-head' },
+        h('p', { className: 'item-title', textContent: hw.title }),
+        exam ? h('span', { className: 'tag', textContent: t('kindExam') }) : ''),
+      h('p', { className: 'item-sub', textContent: `${hw.subject} · ${who}` }),
+      // Bugün ve yarının tarihi zaten grup başlığında yazar.
+      days < 0 || days > 1 ? h('p', { className: 'item-sub', textContent: dateLabel(hw.due) + (days > 1 ? ` · ${t('dueIn', { count: days })}` : '') }) : '',
+      hw.body ? h('p', { className: 'item-body', textContent: hw.body }) : '',
+      ...homeworkTest(hw, exam)),
+    hw.own || hw.teacherId === me.id ? deleteButton(() => deleteHomework(hw)) : '');
 }
 
 // Ödeve bağlı test: öğrenci çözer ya da puanını görür; öğretmen sınıfta kimin çözdüğünü ve ortalamayı görür.
@@ -1099,7 +1116,15 @@ async function openTest(subject, unit) {
 function renderHomework() {
   const upcoming = homework.filter((x) => daysUntil(x.due) >= 0);
   const past = homework.filter((x) => daysUntil(x.due) < 0).reverse();
-  $('homework-list').replaceChildren(...upcoming.map(homeworkEl));
+  const groups = new Map(); // başlık anahtarı -> ödevler; liste teslim tarihine göre sıralı gelir
+  for (const hw of upcoming) {
+    const days = daysUntil(hw.due);
+    const key = days === 0 ? 'today' : days === 1 ? 'tomorrow' : days <= 7 ? 'nextDays' : 'later';
+    groups.set(key, [...(groups.get(key) || []), hw]);
+  }
+  $('homework-list').replaceChildren(...[...groups].map(([key, list]) => h('section', {},
+    h('h2', { className: 'group-title' }, t(key), key === 'today' || key === 'tomorrow' ? h('small', { textContent: dateLabel(list[0].due) }) : ''),
+    h('ul', { className: 'list' }, ...list.map(homeworkEl)))));
   $('no-homework').hidden = upcoming.length > 0;
   $('homework-past').hidden = !past.length;
   $('homework-past').querySelector('summary').textContent = `${t('pastHomework')} (${past.length})`;
@@ -1286,9 +1311,16 @@ let quiz = null; // { grade, subjects: [{ subject, source, units: [{ name, topic
 let openSubject = null; // ünite listesi açık olan ders
 let run = null; // { subject, unit, all, list, index, right, open, lesson, mistakes }
 
+let quizPanel = 'home';
+// Telefonda ünite listesinde üst çubuk, testte sekmeler de kalkar; ekran derse kalır (style.css, data-panel).
+function showPanelChrome() {
+  $('app').dataset.panel = tab === 'quiz' ? quizPanel : '';
+  $('new-question').hidden = tab !== 'quiz' || quizPanel !== 'home';
+}
 function showQuizPanel(name) {
+  quizPanel = name;
+  showPanelChrome();
   for (const panel of ['home', 'units', 'run', 'mistakes']) $(`quiz-${panel}`).hidden = panel !== name;
-  $('mistakes-open').hidden = name !== 'home';
   $('view-quiz').scrollTop = 0;
   pushDepth();
 }
@@ -1310,23 +1342,20 @@ function renderSubjects() {
   gradeOptions($('quiz-grade'));
   $('quiz-grade').value = quiz.grade;
   $('no-questions').hidden = quiz.subjects.length > 0;
-  $('quiz-subjects').replaceChildren(...quiz.subjects.map((s, i) =>
-    h('li', {}, h('button', { type: 'button', className: `subject ${hue(i)}`, onclick: () => openUnits(s.subject) },
-      h('strong', { textContent: s.subject }),
-      h('span', { textContent: t('subjectStats', { units: s.units.length, count: s.units.reduce((n, u) => n + u.count, 0) }) }),
-      ...subjectProgress(s)))));
+  $('quiz-subjects').replaceChildren(...quiz.subjects.map((s) => {
+    const done = isTeacher() ? 0 : s.units.filter((u) => u.score).length;
+    const units = `${done ? `${done}/` : ''}${s.units.length} ${t('unitsWord')}`;
+    return h('li', {}, h('button', { type: 'button', className: 'row', onclick: () => openUnits(s.subject) },
+      subjectTile(s.subject),
+      h('span', { className: 'row-text' },
+        h('strong', { textContent: s.subject }),
+        h('small', { textContent: `${units} · ${t('questionsCount', { count: s.units.reduce((n, u) => n + u.count, 0) })}` }),
+        segments(s.units.map((u) => (u.score ? (isWeak(u.score) ? 'weak' : 'done') : '')))),
+      icon('next')));
+  }));
 }
-// Öğrenci her derste kaç ünitenin testini çözdüğünü görür.
-function subjectProgress(s) {
-  if (isTeacher() || !s.units.length) return [];
-  const done = s.units.filter((u) => u.score).length;
-  return [bar(done / s.units.length), h('span', { textContent: t('unitsDone', { done, total: s.units.length }) })];
-}
-function bar(ratio, weak = false) {
-  const fill = h('span', { className: weak ? 'weak' : '' });
-  fill.style.width = `${Math.round(ratio * 100)}%`;
-  return h('span', { className: 'progress', ariaHidden: 'true' }, fill);
-}
+// Yarıdan azı doğruysa ünite zayıf görünür; öğretmen hangi konuya dönmesi gerektiğini görür.
+const isWeak = ({ correct, total }) => correct / total < .5;
 $('quiz-grade').onchange = () => {
   openSubject = null;
   loadQuiz(Number($('quiz-grade').value));
@@ -1345,24 +1374,29 @@ function renderUnits() {
     openSubject = null;
     return showQuizPanel('home');
   }
-  $('units-subject').textContent = s.subject;
+  $('units-subject').replaceChildren(subjectTile(s.subject), s.subject);
   $('units-source').textContent = s.source ? t('sourceLabel', { source: s.source }) : '';
   // Sorusu olmayan ünite görünür ama açılmaz; böylece programın tamamı listede durur.
   $('units-list').replaceChildren(...s.units.map((u, i) =>
-    h('li', {}, h('button', { type: 'button', className: 'unit', disabled: !u.count, onclick: () => openUnit(s.subject, u.name) },
+    h('li', { className: 'item' },
       h('span', { className: 'unit-no', textContent: i + 1 }),
-      h('span', { className: 'unit-text' },
-        h('strong', { textContent: u.name || t('otherUnit') }),
-        u.topics ? h('small', { textContent: u.topics }) : '',
-        ...(u.score ? scoreEl(u.score) : [])),
-      h('span', { className: 'unit-count', textContent: u.count ? t('questionsCount', { count: u.count }) : t('comingSoon') })),
-    u.lessons ? h('button', { type: 'button', className: 'lesson-link', textContent: t('lessonButton', { count: u.lessons }), onclick: () => openUnit(s.subject, u.name, true) }) : '')));
+      h('div', { className: 'item-main' },
+        h('p', { className: 'item-title', textContent: u.name || t('otherUnit') }),
+        u.topics ? h('p', { className: 'item-sub topics', textContent: u.topics }) : '',
+        ...(u.score ? scoreEl(u.score) : []),
+        h('div', { className: 'item-actions' },
+          u.lessons ? h('button', { type: 'button', className: 'lesson-link', textContent: t('lessonButton', { count: u.lessons }), onclick: () => openUnit(s.subject, u.name, true) }) : '',
+          u.count
+            ? h('button', { type: 'button', className: 'tinted unit-test', textContent: t('testButton', { count: u.count }), onclick: () => openUnit(s.subject, u.name) })
+            : h('p', { className: 'item-sub', textContent: t('comingSoon') }))))));
 }
-// Yarıdan azı doğruysa ünite zayıf görünür; öğretmen hangi konuya dönmesi gerektiğini görür.
 function scoreEl({ correct, total, students }) {
   const pct = Math.round((correct / total) * 100);
-  const text = isTeacher() ? t('classScore', { pct, students }) : t('lastScore', { correct, total });
-  return [h('span', { className: `unit-score${pct < 50 ? ' weak' : ''}`, textContent: text }), bar(correct / total, pct < 50)];
+  const weak = isWeak({ correct, total });
+  const parts = isTeacher() ? 10 : total; // öğretmende onluk dilimler, öğrencide her dilim bir soru
+  const filled = Math.round((correct / total) * parts);
+  return [h('p', { className: `unit-score${weak ? ' weak' : ''}`, textContent: isTeacher() ? t('classScore', { pct, students }) : t('lastScore', { correct, total }) }),
+    segments(Array.from({ length: parts }, (_, i) => (i < filled ? (weak ? 'weak' : 'done') : '')))];
 }
 
 function quizHome() {
@@ -1392,10 +1426,11 @@ async function openMistakes() {
     const bySubject = new Map();
     for (const q of list) bySubject.set(q.subject, [...(bySubject.get(q.subject) || []), q]);
     $('no-mistakes').hidden = list.length > 0;
-    $('mistakes-subjects').replaceChildren(...[...bySubject].map(([subject, questions], i) =>
-      h('li', {}, h('button', { type: 'button', className: `subject ${hue(i)}`, onclick: () => startQuiz(subject, subject, questions, false, true) },
-        h('strong', { textContent: subject }),
-        h('span', { textContent: t('mistakesCount', { count: questions.length }) })))));
+    $('mistakes-subjects').replaceChildren(...[...bySubject].map(([subject, questions]) =>
+      h('li', {}, h('button', { type: 'button', className: 'row', onclick: () => startQuiz(subject, subject, questions, false, true) },
+        subjectTile(subject),
+        h('span', { className: 'row-text' }, h('strong', { textContent: subject }), h('small', { textContent: t('mistakesCount', { count: questions.length }) })),
+        icon('next')))));
     showQuizPanel('mistakes');
   } catch (err) {
     $('quiz-error').textContent = err.message;
@@ -1413,7 +1448,7 @@ function mixChoices(q) {
 
 function startQuiz(subject, unit, all, lesson = false, mistakes = false) {
   const list = (lesson ? all : shuffle([...all]).slice(0, QUIZ_SIZE)).map(mixChoices);
-  run = { subject, unit, all, list, multiple: list.filter((q) => q.choices).length, index: 0, right: 0, open: 0, lesson, mistakes,
+  run = { subject, unit, all, list, multiple: list.filter((q) => q.choices).length, index: 0, right: 0, open: 0, marks: [], lesson, mistakes,
     resultId: undefined, saving: Promise.resolve() };
   $('quiz-subject').textContent = unit || t('otherUnit');
   showQuizPanel('run');
@@ -1483,11 +1518,17 @@ function lessonBlock(block) {
   return h('div', { className: LESSON_EXAMPLE.test(block) ? 'example' : '' }, ...parts);
 }
 
+// Çubukta her soru bir dilim: doğru, yanlış ya da görüldü.
+function mark(state) {
+  if (state) run.marks[run.index] = state;
+  $('quiz-bar').replaceChildren(segments(run.list.map((_, i) => run.marks[i] || (i === run.index ? 'now' : ''))));
+}
+
 function renderQuestion() {
   const q = run.list[run.index];
   const total = run.list.length;
   $('quiz-progress').textContent = t(run.lesson ? 'topicOf' : 'questionOf', { n: run.index + 1, total });
-  $('quiz-bar').style.width = `${(run.index / total) * 100}%`;
+  mark();
   $('view-quiz').scrollTop = 0;
   const feedback = h('p', { className: 'feedback', hidden: true });
   const explain = h('div', { className: 'explain', hidden: true });
@@ -1515,6 +1556,9 @@ function renderQuestion() {
         buttons[q.answer].classList.add('right');
         if (ok) run.right++;
         else button.classList.add('wrong');
+        buttons[q.answer].append(icon('check'));
+        if (!ok) button.append(icon('close'));
+        mark(ok ? 'right' : 'wrong');
         if (!run.lesson && !isTeacher()) api('/api/quiz/mistakes', { method: 'POST', json: { subject: run.subject, q: q.q, ok } }).catch(() => {});
         if (!run.lesson && !run.mistakes && !isTeacher()) saveResult(false);
         feedback.className = `feedback ${ok ? 'ok' : 'bad'}`;
@@ -1532,6 +1576,7 @@ function renderQuestion() {
     show.onclick = () => {
       show.hidden = true;
       run.open++;
+      mark('done');
       reveal('modelAnswer');
     };
     parts.push(h('div', { className: 'quiz-actions' }, show));
@@ -1548,7 +1593,7 @@ function renderQuestion() {
 function nextQuestion() {
   run.index++;
   if (run.index < run.list.length) return renderQuestion();
-  $('quiz-bar').style.width = '100%';
+  mark();
   $('quiz-progress').textContent = '';
   const { multiple } = run;
   const result = h('div', { className: 'result' });
@@ -1655,15 +1700,15 @@ async function loadNotes() {
 
 function noteEl(n) {
   const who = isTeacher() ? [n.studentName, n.className].filter(Boolean).join(' · ') : n.teacherName;
-  return h('li', { className: `card note lvl${n.level}` },
-    h('div', { className: 'card-top' },
-      h('span', { className: 'chip', textContent: n.subject }),
-      h('span', { className: 'level-chip', textContent: t(`level${n.level}`) }),
-      h('time', { textContent: new Date(n.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) })),
-    h('p', { className: 'card-body', textContent: n.body }),
-    h('div', { className: 'card-foot' },
-      h('span', { textContent: who }),
-      n.teacherId === me.id ? deleteButton(() => deleteNote(n)) : ''));
+  const date = new Date(n.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+  return h('li', { className: `item lvl${n.level}` },
+    subjectTile(n.subject),
+    h('div', { className: 'item-main' },
+      h('p', { className: 'item-title', textContent: n.subject }),
+      h('p', { className: 'item-sub', textContent: `${who} · ${date}` }),
+      h('p', { className: 'level-text' }, segments([1, 2, 3, 4].map((i) => (i <= n.level ? 'lvl' : ''))), t(`level${n.level}`)),
+      h('p', { className: 'item-body', textContent: n.body })),
+    n.teacherId === me.id ? deleteButton(() => deleteNote(n)) : '');
 }
 
 async function deleteNote(n) {
