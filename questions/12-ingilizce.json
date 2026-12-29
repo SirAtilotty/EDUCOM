@@ -82,7 +82,7 @@
       ]
     },
     {
-      "name": "New Stories",
+      "name": "News Stories",
       "topics": "",
       "questions": [
         {"q":"Journalists must check whether a story is true before they ___ it.","choices":["published","publish","publishing","to publish","publishes"],"answer":1,"explain":"\"before\" bağlacından sonra Simple Present kullanılır."},

@@ -91,7 +91,7 @@
         {"q":"Hazelnuts ___ mainly in the Black Sea region, especially in Ordu and Giresun.","choices":["growing","grow them","is grown","are grown","are growing them"],"answer":3,"explain":"Fındık yetiştirilir; çoğul özne için \"are + V3\" kullanılır."},
         {"q":"Ankara ___ the capital city of Turkey in 1923.","choices":["become","becomes","has become","becoming","became"],"answer":4,"explain":"Geçmişte belirli bir yılda olan olay Past Simple ile anlatılır."},
         {"q":"Which is the largest lake in Turkey?","choices":["Lake Tuz","Lake Van","Lake Eğirdir","Lake İznik","Lake Beyşehir"],"answer":1,"explain":"Van Gölü Türkiye'nin en büyük gölüdür."},
-        {"q":"Write a short paragraph introducing your city to a foreign visitor. Use at least two passive sentences.","explain":"Örnek cevap: Ordu is a beautiful city on the Black Sea coast. It is known for its hazelnuts, which are grown all around the region. Boztepe can be reached by cable car and the whole city is seen from the top. Visitors are also offered delicious local food like pancar çorbası and hamsi."}
+        {"q":"Write a short paragraph introducing your city to a foreign visitor. Use at least two passive sentences.","explain":"Örnek cevap: Ordu is a beautiful city on the Black Sea coast. It is known for its hazelnuts, which are grown all around the region. Boztepe can be reached by cable car and the whole city can be seen from the top. Visitors are also offered delicious local food like pancar çorbası and hamsi."}
       ]
     },
     {
@@ -102,7 +102,7 @@
         {"q":"In basketball, you ___ bounce the ball while you are moving.","choices":["needn't","don't have to","mustn't","have to","couldn't"],"answer":3,"explain":"Kural gereği zorunluluk \"have to\" ile anlatılır."},
         {"q":"Which sport is played with a racket and a shuttlecock?","choices":["Swimming","Volleyball","Handball","Golf","Badminton"],"answer":4,"explain":"Badmintonda raket ve tüylü top (shuttlecock) kullanılır."},
         {"q":"Wrestling is a traditional sport in Turkey, and oil wrestling ___ in Edirne every year.","choices":["holds","is held","held them","is holding","has hold"],"answer":1,"explain":"Kırkpınar Yağlı Güreşleri her yıl Edirne'de düzenlenir; edilgen yapı kullanılır."},
-        {"q":"You ___ wear a helmet when you ride a bike. It is not a rule, but it is a good idea.","choices":["don't have to","mustn't","should","can't","needn't to"],"answer":2,"explain":"Kural değil tavsiye olduğu için \"should\" uygundur."},
+        {"q":"You ___ wear a helmet when you ride a bike. It is not a rule, but it is a good idea.","choices":["has","mustn't","should","can't","needn't to"],"answer":2,"explain":"Kural değil tavsiye olduğu için \"should\" uygundur."},
         {"q":"In tennis, you ___ wear special shoes, but it is better if you do.","choices":["must","mustn't","have to","don't have to","can't"],"answer":3,"explain":"\"don't have to\" zorunlu olmadığını, \"mustn't\" ise yasak olduğunu anlatır."},
         {"q":"Choose the correct sentence.","choices":["Swimming is good for your whole body.","Swim is good for your whole body.","Swimming are good for your whole body.","To swimming is good for your body.","Swims is good for your whole body."],"answer":0,"explain":"Fiil özne olarak kullanılınca -ing alır (gerund) ve tekil sayılır."}
       ]

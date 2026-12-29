@@ -104,7 +104,7 @@
   },
   {
    "title": "Şiirde Nazım Birimi, Ölçü ve Uyak",
-   "text": "Nazım birimi: Şiirin en küçük anlam ve yapı birimidir. Halk şiirinde genellikle dörtlük, divan şiirinde genellikle beyit kullanılır. Modern şiirde serbest bentler görülür.\n\nÖlçü (vezin):\nHece ölçüsü: Dizelerdeki hece sayısının eşitliğine dayanır. Türk şiirinin millî ölçüsüdür. Duraklarla bölümlere ayrılır (6+5, 4+4+3).\nAruz ölçüsü: Hecelerin açık ve kapalı olmasına dayanır; divan şiirinde kullanılmıştır.\nSerbest ölçü: Ölçü kaygısı yoktur.\n\nUyak (kafiye) türleri:\nYarım uyak: Tek ses benzerliği (taş / kuş: -ş).\nTam uyak: İki ses benzerliği (dağlar / bağlar'da -ağ).\nZengin uyak: İkiden fazla ses benzerliği (yaprak / toprak'ta -rak).\nCinaslı uyak: Yazılışı aynı, anlamı farklı sözcüklerle yapılan uyak (yüz: sayı / yüz: surat).\n\nRedif: Uyaktan sonra gelen aynı görevli ek ya da sözcükler.",
+   "text": "Nazım birimi: Şiirin en küçük anlam ve yapı birimidir. Halk şiirinde genellikle dörtlük, divan şiirinde genellikle beyit kullanılır. Modern şiirde serbest bentler görülür.\n\nÖlçü (vezin):\nHece ölçüsü: Dizelerdeki hece sayısının eşitliğine dayanır. Türk şiirinin millî ölçüsüdür. Duraklarla bölümlere ayrılır (6+5, 4+4+3).\nAruz ölçüsü: Hecelerin açık ve kapalı olmasına dayanır; divan şiirinde kullanılmıştır.\nSerbest ölçü: Ölçü kaygısı yoktur.\n\nUyak (kafiye) türleri:\nYarım uyak: Tek ses benzerliği (taş / kuş: -ş).\nTam uyak: İki ses benzerliği (dağlar / bağlar'da -ağ).\nZengin uyak: İkiden fazla ses benzerliği (yaprak / toprak'ta -prak).\nCinaslı uyak: Yazılışı aynı, anlamı farklı sözcüklerle yapılan uyak (yüz: sayı / yüz: surat).\n\nRedif: Uyaktan sonra gelen aynı görevli ek ya da sözcükler.",
    "q": "yaprak ve toprak sözcükleri arasındaki uyak türü hangisidir?",
    "choices": [
     "Uyak yoktur",
@@ -114,7 +114,7 @@
     "Cinaslı uyak"
    ],
    "answer": 3,
-   "explain": "İki sözcük arasında -rak olmak üzere üç sesin benzerliği vardır; ikiden fazla ses benzerliği zengin uyaktır."
+   "explain": "İki sözcük arasında -prak olmak üzere dört sesin benzerliği vardır; ikiden fazla ses benzerliği zengin uyaktır."
   },
   {
    "title": "Gezi Yazısı",

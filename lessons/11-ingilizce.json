@@ -53,7 +53,7 @@
     "yet",
     "since",
     "for",
-    "never"
+    "ago"
    ],
    "answer": 0,
    "explain": "In present perfect questions about life experiences we use ever: Have you ever tried ...?"
@@ -79,7 +79,7 @@
    "text": "We use the past continuous and past simple together when a longer action is interrupted by a shorter action.\n\nwhen + past simple (short action):\nI was walking home when the earthquake started.\n\nwhile + past continuous (long action):\nWhile I was walking home, the earthquake started.\n\nTwo long actions happening at the same time:\nWhile the rescue team was searching the building, the volunteers were preparing food.\n\nSequence of short actions (past simple):\nThe alarm rang, everyone left the building and went to the assembly area.\n\nPunctuation: When the clause with when / while comes first, we use a comma.",
    "q": "The firefighters arrived ___ the people were leaving the building.",
    "choices": [
-    "when",
+    "until",
     "while",
     "during",
     "for",

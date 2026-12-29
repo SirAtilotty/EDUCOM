@@ -71,7 +71,7 @@
         {"q":"Ağır bir çekirdeğin daha küçük çekirdeklere bölünerek büyük enerji açığa çıkarmasına ne ad verilir?","choices":["Yoğuşma","Füzyon","Kırınım","İyonlaşma","Fisyon"],"answer":4,"explain":"Nükleer santrallerde uranyum çekirdeklerinin fisyonundan enerji elde edilir."},
         {"q":"Güneş'in enerjisini hangi tepkime sağlar?","choices":["Uranyumun bölünmesi (fisyon)","Hafif çekirdeklerin birleşmesi (füzyon)","Kömürün yanması","Kimyasal pil tepkimeleri","Elektroliz"],"answer":1,"explain":"Güneş'in merkezinde hidrojen çekirdekleri birleşerek helyum oluşturur."},
         {"q":"Arkeolojik kalıntıların yaşının belirlenmesinde kullanılan radyoaktif izotop hangisidir?","choices":["Oksijen-16","Karbon-12","Karbon-14","Helyum-4","Demir-56"],"answer":2,"explain":"Karbon-14'ün yarılanma süresi yaklaşık 5730 yıldır; canlı öldükten sonra miktarı azalır."},
-        {"q":"Radyoaktif maddelerle çalışırken alınması gereken önlemlerden biri değildir?","choices":["Uygun zırhlama kullanmak","Maruz kalma süresini kısaltmak","Kaynakla aradaki mesafeyi artırmak","Kaynağa mümkün olduğunca uzun süre yakın durmak","Dozimetre taşımak"],"answer":3,"explain":"Radyasyondan korunmanın üç temel ilkesi süre, mesafe ve zırhtır."}
+        {"q":"Aşağıdakilerden hangisi radyoaktif maddelerle çalışırken alınması gereken önlemlerden biri değildir?","choices":["Uygun zırhlama kullanmak","Maruz kalma süresini kısaltmak","Kaynakla aradaki mesafeyi artırmak","Kaynağa mümkün olduğunca uzun süre yakın durmak","Dozimetre taşımak"],"answer":3,"explain":"Radyasyondan korunmanın üç temel ilkesi süre, mesafe ve zırhtır."}
       ]
     },
     {

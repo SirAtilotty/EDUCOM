@@ -115,7 +115,7 @@
         {"q":"A tall building with many flats is a ___.","choices":["cottage","bungalow","block of flats","villa","detached house"],"answer":2,"explain":"İçinde birçok daire bulunan yüksek bina block of flats (apartman) olarak adlandırılır."},
         {"q":"We keep our clothes in the ___.","choices":["fridge","cooker","wardrobe","bath","sink"],"answer":2,"explain":"Kıyafetler gardıropta (wardrobe) saklanır."},
         {"q":"We usually cook meals in the ___.","choices":["bedroom","bathroom","garage","kitchen","hall"],"answer":3,"explain":"Yemek mutfakta (kitchen) pişirilir."},
-        {"q":"There ___ a sofa and two armchairs in the living room.","choices":["am","are","be","is","have"],"answer":3,"explain":"\"There is\" ile \"There are\" arasında seçimi ilk isim belirler. \"a sofa\" tekil olduğu için \"There is\" kullanılır."},
+        {"q":"There ___ a sofa in the living room.","choices":["am","are","be","is","have"],"answer":3,"explain":"\"a sofa\" tekil olduğu için \"There is\" kullanılır; çoğul isimlerle \"There are\" gelir."},
         {"q":"There ___ three bedrooms upstairs.","choices":["is","has","am","be","are"],"answer":4,"explain":"Çoğul isimle (three bedrooms) \"There are\" kullanılır."},
         {"q":"\"___ there a garage in your house?\" \"Yes, there is.\"","choices":["Does","Are","Do","Is","Has"],"answer":3,"explain":"Tekil isim için soru \"Is there…?\" ile kurulur."},
         {"q":"The lamp is ___ the table. (It is standing on top of it.)","choices":["behind","under","between","on","in front of"],"answer":3,"explain":"Bir şeyin üstünde duran nesne için \"on\" kullanılır."},
