@@ -1482,17 +1482,17 @@ function saveResult(done) {
 }
 $('quiz-back').onclick = endQuiz;
 
-// OLY: konu anlatımına ve testlere eşlik eden maskot; OAL logosunun kendisi, üstünde gözler. mood: idle | happy | oops.
-// Gövde, açılış animasyonunun iplik yollarından çizilir; aynı çizim iki yerde tutulmaz. Çizim süs, söz gerçek metin.
-const OAL_THREAD = [...document.querySelectorAll('#splash path')].map((p) => p.getAttribute('d')).join(' ');
+// OLY: konu anlatımına ve testlere eşlik eden maskot. mood: idle | happy | oops.
+// Çizim süs, söz gerçek metin.
+const OLY_BODY = $('oly-body').getAttribute('d');
 function mascot(mood, text) {
   const svg = icon(`oly-${mood}`);
   svg.setAttribute('class', `oly ${mood}`);
-  svg.setAttribute('viewBox', '170 140 270 290'); // amblemin 600x600 çiziminde harflerin kapladığı bölge
+  svg.setAttribute('viewBox', '170 140 270 290'); // gövdenin kapladığı bölge
   svg.firstChild.setAttribute('x', 170); // <use> kendi kutusunu 0,0'a koyar; yüzü görünen bölgeye taşı
   svg.firstChild.setAttribute('y', 140);
   const thread = document.createElementNS(svg.namespaceURI, 'path');
-  thread.setAttribute('d', OAL_THREAD);
+  thread.setAttribute('d', OLY_BODY);
   svg.prepend(thread);
   return h('div', { className: 'mascot' }, svg, h('p', { textContent: text }));
 }

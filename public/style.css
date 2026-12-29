@@ -14,6 +14,7 @@
   --accent: oklch(48% .13 var(--h));
   --on-accent: #ffffff;
   --brand: var(--panel);
+  --mark: url(/mark.svg); /* tek renkli logo: açılış, giriş ekranı ve sohbet arka planı */
   --cover: var(--accent);
   --on-cover: #ffffff;
   --mine: oklch(92.5% .035 var(--h));
@@ -190,7 +191,7 @@ label > span:first-child:not(.avatar, .letter) { display: inline-block; margin-b
 .auth-cover h1 { font-size: 1.75rem; line-height: 2.25rem; }
 .auth-cover .beta { color: inherit; opacity: .75; }
 .auth-cover p { max-width: 22rem; font-size: .9375rem; opacity: .85; }
-.auth-seal { width: 8rem; aspect-ratio: 1; margin-bottom: 1rem; background: currentColor; -webkit-mask: url(/okul.png) center / contain no-repeat; mask: url(/okul.png) center / contain no-repeat; }
+.auth-seal { width: 8rem; aspect-ratio: 1; margin-bottom: 1rem; background: currentColor; -webkit-mask: var(--mark) center / contain no-repeat; mask: var(--mark) center / contain no-repeat; }
 .auth-main { width: 100%; max-width: 25rem; margin: 0 auto; padding: 2rem 1.5rem; }
 .auth-form { display: grid; gap: 1rem; }
 .auth-form h2 { font-size: 1.375rem; line-height: 1.75rem; }
@@ -283,8 +284,8 @@ label > span:first-child:not(.avatar, .letter) { display: inline-block; margin-b
 .chat-open::before, .wall-tile::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .wall-school::before {
   background: var(--accent); opacity: .11;
-  -webkit-mask: url(/okul.png) center / min(72%, 24rem) no-repeat;
-  mask: url(/okul.png) center / min(72%, 24rem) no-repeat;
+  -webkit-mask: var(--mark) center / min(72%, 24rem) no-repeat;
+  mask: var(--mark) center / min(72%, 24rem) no-repeat;
 }
 .wall-grid::before {
   background-image: linear-gradient(var(--pattern) 1px, transparent 1px), linear-gradient(90deg, var(--pattern) 1px, transparent 1px);
