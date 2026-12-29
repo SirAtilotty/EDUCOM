@@ -7,8 +7,7 @@ Okul içi iletişim ve öğrenme uygulaması (TÜBİTAK 4006 prototipi). ATICOM 
 ## Özellikler
 
 - **Sınıf grupları:** Her sınıfın bir grubu vardır. Gruba yalnızca o sınıfın öğretmenleri yazar, öğrenciler okur. Öğretmen mesajının altında kaç kişinin gördüğünü ("24/31 gördü") görür; dokununca kimin henüz görmediği listelenir. Sınıfa sonradan katılan (yeni kayıt ya da yıl sonunda sınıf atlayan) grubun yalnızca son 30 günlük mesajlarını görür; geçen yılın yazışmaları yeni gelenlere açılmaz.
-- **Ödev takibi:** Öğretmen kendi sınıfına ödev ya da yazılı tarihi girer. Sınıftaki öğrenciler bunları kalan gün sayısıyla görür. Ödev girilince sınıfa telefon bildirimi gider; istenirse ödev sınıf grubunda da duyurulur.
-  - **Ödev olarak ünite testi:** Öğretmen ödeve Tekrar'daki bir ünite testini bağlayabilir. Öğrenci testi ödev kartından çözer ve puanını kartta görür. Öğretmen kartta kaç öğrencinin çözdüğünü, sınıf ortalamasını ve öğrenci öğrenci puanları görür. Ödev verildikten sonraki ilk deneme sayılır; açıklamaları görüp yeniden çözmek öğretmenin gördüğünü değiştirmez. Bu deneme ilk cevaptan başlayarak kaydedilir: yarıda bırakılırsa cevaplanmayan sorular yanlış sayılır.
+- **Ödev takibi:** Öğretmen kendi sınıfına ödev ya da yazılı tarihi girer. Sınıftaki öğrenciler bunları kalan gün sayısıyla görür. Ödev girilince sınıfa telefon bildirimi gider; istenirse ödev sınıf grubunda da duyurulur. Uygulama ödevi yalnızca duyurur: kontrolünü öğretmen okulda yapar, Tekrar'daki testler öğrencinin kendi çalışması içindir.
   - **Yazılı tarihleri:** Yazılı kartında öğrenciyi o dersin ünitelerine götüren "Çalış" düğmesi vardır.
   - **Kendime ekle:** Öğrenci kendine ödev ya da yazılı ekleyebilir; bunu yalnızca kendisi görür.
   - **Akşam hatırlatması:** Teslimden önceki akşam (18:00 civarı) yarın teslim olan ödevi ya da yazılısı olan öğrencilere telefon bildirimi gider.

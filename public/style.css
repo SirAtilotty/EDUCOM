@@ -409,12 +409,7 @@ label > span:first-child:not(.avatar, .letter) { display: inline-block; margin-b
 .lvl1 { --lvl: var(--error); } .lvl2 { --lvl: var(--warn); } .lvl3 { --lvl: var(--accent); } .lvl4 { --lvl: var(--ok); }
 .level-text { display: flex; align-items: center; gap: .625rem; margin-top: .25rem; color: var(--lvl); font-size: .8125rem; font-weight: 600; }
 .level-text .segments { width: 5rem; }
-.hw-test { margin-top: .375rem; font-size: .875rem; }
-.hw-score { color: var(--ok); font-size: .875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hw-action { justify-self: start; min-height: 40px; margin-top: .75rem; padding: .375rem .875rem; font-size: .875rem; }
-.hw-results summary { display: flex; align-items: center; min-height: 40px; color: var(--accent); font-size: .875rem; font-weight: 500; cursor: pointer; }
-.hw-results li { display: flex; justify-content: space-between; gap: .5rem; padding: .375rem 0; border-top: 1px solid var(--line); font-size: .875rem; font-variant-numeric: tabular-nums; }
-.hw-results li.missing span:last-child { color: var(--muted); }
 .past summary { display: flex; align-items: center; gap: .25rem; min-height: 44px; color: var(--muted); font-size: .9375rem; font-weight: 500; cursor: pointer; }
 .past summary::before { content: '›'; width: 1rem; font-size: 1.25rem; line-height: 1; text-align: center; transition: transform .15s var(--ease); }
 .past[open] summary::before { transform: rotate(90deg); }

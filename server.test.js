@@ -181,35 +181,21 @@ test('ödev türü ve kişisel kayıt: yazılı tarihi verilir; öğrencinin ken
   await call(`/api/homework/${exam.id}`, { cookie: hoca.cookie, method: 'DELETE' });
 });
 
-test('ödeve bağlı ünite testi: öğretmen kimin çözdüğünü ve ilk denemenin puanını görür, öğrenci yalnızca kendininkini', async () => {
-  const hw = { classId: class9a.id, subject: 'Matematik', title: 'Sayılar testi', due: '2099-04-01', unit: 'Sayılar' };
-  assert.equal((await call('/api/homework', { cookie: hoca.cookie, json: { ...hw, unit: 'Böyle ünite yok' } })).status, 400);
-  assert.equal((await call('/api/homework', { cookie: hoca.cookie, json: { ...hw, subject: 'Fizik' } })).status, 400); // ünite başka dersin
-  const made = (await call('/api/homework', { cookie: hoca.cookie, json: hw })).data;
-  const save = (cookie, correct) => call('/api/quiz/results', { cookie, json: { subject: 'Matematik', unit: 'Sayılar', correct, total: 10 } });
-  assert.equal((await save(ali.cookie, 4)).status, 200);
-  assert.equal((await save(ali.cookie, 10)).status, 200); // ikinci deneme öğretmenin gördüğünü değiştirmez
-  const find = async (cookie) => (await call('/api/homework', { cookie })).data.find((x) => x.id === made.id);
-  const forTeacher = await find(hoca.cookie);
-  const row = (name) => forTeacher.results.find((r) => r.name === name);
-  assert.deepEqual([row('ali').correct, row('ali').total], [4, 10]);
-  assert.equal(row('can').total, null);
-  assert.ok(!forTeacher.results.some((r) => r.name === 'hoca' || r.name === 'ayse')); // öğretmenler sayılmaz
-  const forAli = await find(ali.cookie);
-  assert.equal(forAli.results, undefined);
-  assert.deepEqual([forAli.result.correct, forAli.result.total], [4, 10]);
-  assert.equal((await find(can.cookie)).result, null);
-  // Yarıda bırakılan ödev testi ilk cevaptan başlayarak sayılır; bitmiş ya da ödev olmayan testte yarım sonuç tutulmaz.
-  const part = (cookie, json) => call('/api/quiz/results', { cookie, json: { subject: 'Matematik', unit: 'Sayılar', total: 10, done: false, ...json } });
-  assert.deepEqual((await part(ali.cookie, { correct: 1 })).data, {});
-  const { id } = (await part(can.cookie, { correct: 0 })).data;
-  assert.equal((await part(can.cookie, { correct: 1, id })).data.id, id);
-  assert.equal((await part(ali.cookie, { correct: 9, id })).status, 404); // başkasının satırı
-  assert.deepEqual((await part(can.cookie, { correct: 0 })).data, {}); // ikinci deneme
-  await save(can.cookie, 10);
-  assert.deepEqual([(await find(can.cookie)).result.correct, (await find(can.cookie)).result.total], [1, 10]);
-  openDb().prepare('DELETE FROM quiz_results WHERE user_id = ?').run(can.id);
-  await call(`/api/homework/${made.id}`, { cookie: hoca.cookie, method: 'DELETE' });
+test('ödev yalnızca duyurudur: ünite testi bağlanmaz, öğretmene öğrenci sonucu gitmez', async () => {
+  const made = await call('/api/homework', { cookie: hoca.cookie, json: { classId: class9a.id, subject: 'Matematik', title: 'Sayılar', due: '2099-04-01', unit: 'Sayılar' } });
+  assert.equal(made.status, 200);
+  const save = (json) => call('/api/quiz/results', { cookie: ali.cookie, json: { subject: 'Matematik', unit: 'Sayılar', correct: 4, total: 10, ...json } });
+  const saved = () => openDb().prepare('SELECT COUNT(*) AS n FROM quiz_results WHERE user_id = ?').get(ali.id).n;
+  assert.equal((await save({ done: false })).status, 200); // eski sayfanın yarım sonucu kaydedilmez
+  assert.equal(saved(), 0);
+  assert.equal((await save()).status, 200);
+  assert.equal(saved(), 1);
+  for (const { cookie } of [hoca, ali]) {
+    const hw = (await call('/api/homework', { cookie })).data.find((x) => x.id === made.data.id);
+    for (const key of ['unit', 'result', 'results']) assert.ok(!(key in hw), key);
+  }
+  openDb().prepare('DELETE FROM quiz_results WHERE user_id = ?').run(ali.id);
+  await call(`/api/homework/${made.data.id}`, { cookie: hoca.cookie, method: 'DELETE' });
 });
 
 test('ödev bildirimi: duyurusuz ödevde sınıfa bildirim gider; teslimden önceki akşam hatırlatma', async () => {

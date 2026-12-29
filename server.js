@@ -185,10 +185,9 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'admin'")
   db.exec('ALTER TABLE invites ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
 }
 
-// Ödevin türü (ödev ya da yazılı) ve bağlı ünite testi; boş ünite test yok demektir.
+// Ödevin türü: ödev ya da yazılı. (Eski veritabanlarındaki unit sütunu artık kullanılmaz.)
 if (!db.prepare("SELECT 1 FROM pragma_table_info('homework') WHERE name = 'kind'").get()) {
   db.exec("ALTER TABLE homework ADD COLUMN kind TEXT NOT NULL DEFAULT 'homework'");
-  db.exec("ALTER TABLE homework ADD COLUMN unit TEXT NOT NULL DEFAULT ''");
 }
 
 // Sınıf grubuna sonradan katılan, katılmadan önceki mesajlardan yalnızca son 30 günü görür (since: görebildiği ilk mesaj).
@@ -197,9 +196,8 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('members') WHERE name = 'since'
   db.exec('ALTER TABLE members ADD COLUMN since INTEGER NOT NULL DEFAULT 0');
 }
 
-// 12. sınıf İngilizce 7. ünitenin adı MEB planında "News Stories"; eski yanlış adla kaydedilmiş puan ve ödevler taşınır.
-db.exec(`UPDATE quiz_results SET unit = 'News Stories' WHERE grade = 12 AND subject = 'İngilizce' AND unit = 'New Stories';
-  UPDATE homework SET unit = 'News Stories' WHERE subject = 'İngilizce' AND unit = 'New Stories'`);
+// 12. sınıf İngilizce 7. ünitenin adı MEB planında "News Stories"; eski yanlış adla kaydedilmiş puanlar taşınır.
+db.exec(`UPDATE quiz_results SET unit = 'News Stories' WHERE grade = 12 AND subject = 'İngilizce' AND unit = 'New Stories'`);
 
 // Hazır soru bankası: questions/ klasöründe her sınıf ve ders için bir dosya, üniteler MEB yıllık planındaki sırayla.
 // Çoktan seçmelide answer şıkkın sırasıdır; şıksız soru açık uçludur, explain örnek cevaptır.
@@ -1058,8 +1056,8 @@ route('POST', /^\/api\/convos\/(\d+)\/read$/,({ user, match }) => {
 const KINDS = ['homework', 'exam'];
 const OWN_MAX = 100; // bir öğrencinin aynı anda tutabileceği kişisel kayıt; sunucunun diskini korur
 const HOMEWORK_SELECT = `
-  SELECT h.id, h.class_id AS classId, c.name AS className, c.grade, c.convo_id AS convoId, h.teacher_id AS teacherId,
-    u.name AS teacherName, h.kind, h.subject, h.title, h.body, h.unit, h.due, h.at
+  SELECT h.id, h.class_id AS classId, c.name AS className, h.teacher_id AS teacherId,
+    u.name AS teacherName, h.kind, h.subject, h.title, h.body, h.due, h.at
   FROM homework h JOIN classes c ON c.id = h.class_id JOIN users u ON u.id = h.teacher_id`;
 
 function homeworkKind(value = 'homework') {
@@ -1067,44 +1065,24 @@ function homeworkKind(value = 'homework') {
   return value;
 }
 
-// Ödeve bağlı testte her öğrencinin ödev verildikten sonraki ilk denemesi sayılır: açıklamaları görüp
-// yeniden çözerek puanı yükseltmek öğretmenin gördüğünü değiştirmez. Çözmeyenin puanı boş gelir.
-const homeworkResults = db.prepare(`
-  SELECT u.id, u.name, r.correct, r.total FROM members m JOIN users u ON u.id = m.user_id
-  LEFT JOIN quiz_results r ON r.id = (SELECT MIN(id) FROM quiz_results
-    WHERE user_id = u.id AND grade = ? AND subject = ? AND unit = ? AND at >= ?)
-  WHERE m.convo_id = ? AND u.role = 'student' AND u.disabled = 0 ORDER BY u.name`);
-
 // Teslim tarihi bir aydan eski ödevler listeden düşer.
 route('GET', /^\/api\/homework$/, ({ user }) => {
   const list = db.prepare(`${HOMEWORK_SELECT} JOIN members m ON m.convo_id = c.convo_id AND m.user_id = ?
     WHERE h.due >= date('now', '-30 days')`).all(user.id);
-  for (const hw of list) {
-    if (!hw.unit) continue;
-    const results = homeworkResults.all(hw.grade, hw.subject, hw.unit, hw.at, hw.convoId);
-    // Öğretmen sınıfın sonuçlarını, öğrenci yalnızca kendininkini görür.
-    if (user.role === 'teacher') hw.results = results;
-    else hw.result = results.find((r) => r.id === user.id && r.total) || null;
-  }
   const own = db.prepare(`SELECT id, kind, subject, title, body, due, at, 1 AS own FROM own_homework
     WHERE user_id = ? AND due >= date('now', '-30 days')`).all(user.id);
   return [...list, ...own].sort((a, z) => a.due.localeCompare(z.due) || a.at - z.at);
 });
 
+// Ödev yalnızca duyurudur: öğretmen kontrolünü okulda yapar, Tekrar'daki testler ödeve bağlanmaz.
 route('POST', /^\/api\/homework$/, async ({ req, user }) => {
   requireTeacher(user);
   const b = await readJson(req);
   const cls = requireMyClass(b.classId, user);
   if (!validDate(b.due)) throw new HttpError(400, 'badDate');
-  const subject = field(b.subject, 50);
-  const unit = str(b.unit);
-  // Bağlı test, sınıfın seviyesinde o dersin çoktan seçmeli sorusu olan bir ünitesi olmalı.
-  if (unit && !gradeQuestions(cls.grade).some((q) => q.choices && q.subject === subject && q.unit === unit)) {
-    throw new HttpError(400, 'badUnit');
-  }
-  const { lastInsertRowid } = db.prepare(`INSERT INTO homework (class_id, teacher_id, kind, subject, title, body, unit, due, at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cls.id, user.id, homeworkKind(b.kind), subject, field(b.title, 120),
-    field(b.body, 2000, false), unit, b.due, Date.now());
+  const { lastInsertRowid } = db.prepare(`INSERT INTO homework (class_id, teacher_id, kind, subject, title, body, due, at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(cls.id, user.id, homeworkKind(b.kind), field(b.subject, 50), field(b.title, 120),
+    field(b.body, 2000, false), b.due, Date.now());
   publish(cls.convoId, { type: 'homework' });
   // Sınıf grubunda duyurulacaksa bildirimi duyuru mesajı getirir; telefon iki kez titremesin.
   if (!b.announce) pushToMembers(cls.convoId, user.id);
@@ -1250,15 +1228,7 @@ const classScores = db.prepare(`SELECT subject, unit, SUM(correct) AS correct, S
     WHERE r.grade = ? GROUP BY r.user_id, r.subject, r.unit)
   GROUP BY subject, unit`);
 
-// Öğrencinin sınıfına verilmiş, ödevden sonra henüz hiç çözmediği ünite testi.
-const unsolvedTest = db.prepare(`SELECT 1 FROM homework h JOIN classes c ON c.id = h.class_id
-  JOIN members m ON m.convo_id = c.convo_id AND m.user_id = ?
-  WHERE c.grade = ? AND h.subject = ? AND h.unit = ? AND h.due >= date('now', '-30 days')
-    AND NOT EXISTS (SELECT 1 FROM quiz_results r WHERE r.user_id = m.user_id AND r.grade = c.grade
-      AND r.subject = h.subject AND r.unit = h.unit AND r.at >= h.at)`);
-
-// Test bitince öğrencinin sonucu kaydedilir; yalnızca çoktan seçmeliler sayılır. Ödev testinde satır ilk cevapta açılır
-// (done: false) ve her cevapla güncellenir: cevapları görüp bitirmeden çıkan öğrencinin ilk denemesi yine sayılır.
+// Test bitince öğrencinin sonucu kaydedilir; yalnızca çoktan seçmeliler sayılır.
 route('POST', /^\/api\/quiz\/results$/, async ({ req, user }) => {
   if (user.role !== 'student') throw new HttpError(403, 'studentsOnly');
   const b = await readJson(req);
@@ -1270,17 +1240,10 @@ route('POST', /^\/api\/quiz\/results$/, async ({ req, user }) => {
   if (!Number.isInteger(total) || !Number.isInteger(correct) || total < 1 || total > available || correct < 0 || correct > total) {
     throw new HttpError(400, 'badRequest');
   }
-  if (b.id !== undefined) {
-    const { changes } = db.prepare(`UPDATE quiz_results SET correct = ?
-      WHERE id = ? AND user_id = ? AND grade = ? AND subject = ? AND unit = ? AND total = ?`)
-      .run(correct, Number(b.id) || 0, user.id, grade, subject, unit, total);
-    if (!changes) throw new HttpError(404, 'notFound');
-    return { id: b.id };
-  }
-  if (b.done === false && !unsolvedTest.get(user.id, grade, subject, unit)) return {};
-  const { lastInsertRowid } = db.prepare('INSERT INTO quiz_results (user_id, grade, subject, unit, correct, total, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  if (b.done === false) return {}; // güncellemeden önce açık kalmış sayfa her cevapta yarım sonuç yollar
+  db.prepare('INSERT INTO quiz_results (user_id, grade, subject, unit, correct, total, at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(user.id, grade, subject, unit, correct, total, Date.now());
-  return { id: Number(lastInsertRowid) };
+  return {};
 });
 
 route('GET', /^\/api\/quiz\/questions$/, ({ user, url }) => {

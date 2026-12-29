@@ -920,14 +920,13 @@ function pushDepth() {
   for (let d = (history.state?.depth || 0) + 1; d <= viewDepth(); d++) history.pushState({ depth: d }, '');
 }
 
-// Bir ekran geri. Öğrenci testten çıkmaktan vazgeçtiyse false.
+// Bir ekran geri.
 function stepBack() {
   if ($('photo-dialog').open) $('photo-dialog').close();
   else if (tab === 'chats') closeChat();
   else if (tab !== 'quiz' || !$('quiz-home').hidden) showTab('chats');
-  else if (!$('quiz-run').hidden) return endQuiz();
+  else if (!$('quiz-run').hidden) endQuiz();
   else quizHome();
-  return true;
 }
 
 addEventListener('popstate', () => {
@@ -935,9 +934,8 @@ addEventListener('popstate', () => {
   // Ekrandaki düğmelerle zaten geri gelindiyse geçmişteki fazla kayıt atlanır.
   if (viewDepth() <= depth) return depth ? history.back() : undefined;
   goingBack = true;
-  while (viewDepth() > depth && stepBack());
+  while (viewDepth() > depth) stepBack();
   goingBack = false;
-  pushDepth(); // testten çıkmaktan vazgeçildiyse kayıt geri konur
 });
 
 // Fotoğraf uygulama içinde büyür; yeni sekme açılınca telefonda oturum çerezi gitmiyordu.
@@ -1080,37 +1078,15 @@ function homeworkEl(hw) {
       // Bugün ve yarının tarihi zaten grup başlığında yazar.
       days < 0 || days > 1 ? h('p', { className: 'item-sub', textContent: dateLabel(hw.due) + (days > 1 ? ` · ${t('dueIn', { count: days })}` : '') }) : '',
       hw.body ? h('p', { className: 'item-body', textContent: hw.body }) : '',
-      ...homeworkTest(hw, exam)),
+      exam && !isTeacher() ? h('button', { type: 'button', className: 'hw-action', textContent: t('study'), onclick: () => studySubject(hw.subject) }) : ''),
     hw.own || hw.teacherId === me.id ? deleteButton(() => deleteHomework(hw)) : '');
 }
 
-// Ödeve bağlı test: öğrenci çözer ya da puanını görür; öğretmen sınıfta kimin çözdüğünü ve ortalamayı görür.
-// Yazılıda öğrenciye o dersin ünitelerine giden "Çalış" düğmesi çıkar.
-function homeworkTest(hw, exam) {
-  if (!hw.unit) {
-    return exam && !isTeacher() ? [h('button', { type: 'button', className: 'hw-action', textContent: t('study'), onclick: () => openTest(hw.subject) })] : [];
-  }
-  const label = h('p', { className: 'hw-test', textContent: t('linkedTest', { unit: hw.unit }) });
-  if (!isTeacher()) {
-    return [label, ...(hw.result
-      ? [h('p', { className: 'hw-score', textContent: t('testDone', { correct: hw.result.correct, total: hw.result.total }) })]
-      : [h('p', { className: 'hint', textContent: t('testOnce') }), h('button', { type: 'button', className: 'primary hw-action', textContent: t('solveTest'), onclick: () => openTest(hw.subject, hw.unit) })])];
-  }
-  const done = hw.results.filter((r) => r.total);
-  const pct = done.length && Math.round((done.reduce((n, r) => n + r.correct, 0) / done.reduce((n, r) => n + r.total, 0)) * 100);
-  const summary = done.length ? t('testStats', { done: done.length, students: hw.results.length, pct }) : t('testNone', { students: hw.results.length });
-  return [label, h('details', { className: 'hw-results' }, h('summary', { textContent: summary }),
-    h('ul', {}, ...hw.results.map((r) => h('li', { className: r.total ? '' : 'missing' },
-      h('span', { textContent: r.name }), h('span', { textContent: r.total ? `${r.correct}/${r.total}` : t('notDone') })))))];
-}
-
-// Ödev kartından Tekrar'a: dersin ünite listesi açılır, bağlı test varsa doğrudan test başlar.
-async function openTest(subject, unit) {
+// Yazılı kartındaki "Çalış": Tekrar'da o dersin ünite listesi açılır.
+async function studySubject(subject) {
   showTab('quiz');
   await loadQuiz();
-  if (!quiz?.subjects.some((s) => s.subject === subject)) return;
-  openUnits(subject);
-  if (unit) openUnit(subject, unit);
+  if (quiz?.subjects.some((s) => s.subject === subject)) openUnits(subject);
 }
 
 function renderHomework() {
@@ -1141,33 +1117,13 @@ async function deleteHomework(hw) {
   }
 }
 
-// Öğretmen ödeve ünite testi bağlayabilir: seçili sınıfın seviyesinde, yazılan dersin üniteleri listelenir.
-const catalogs = new Map(); // sınıf seviyesi -> /api/quiz yanıtı (söz)
-async function fillTestUnits() {
-  const f = $('homework-form').elements;
-  const grade = me.classes.find((c) => c.id === Number(f.classId.value))?.grade;
-  if (!grade) return;
-  if (!catalogs.has(grade)) catalogs.set(grade, api(`/api/quiz?grade=${grade}`).catch(() => catalogs.delete(grade) && null));
-  const subject = (await catalogs.get(grade))?.subjects.find((s) => s.subject === f.subject.value.trim());
-  const units = subject ? subject.units.filter((u) => u.count) : [];
-  const keep = f.unit.value;
-  f.unit.replaceChildren(h('option', { value: '', textContent: t('noTest') }), ...units.map((u) => h('option', { value: u.name, textContent: u.name })));
-  f.unit.value = units.some((u) => u.name === keep) ? keep : '';
-}
-$('homework-form').elements.classId.onchange = fillTestUnits;
-$('homework-form').elements.subject.oninput = fillTestUnits;
-
-// Öğretmen sınıfına ödev ya da yazılı verir; öğrenci aynı formla kendine ekler (sınıf, test ve duyuru alanları kapalı).
+// Öğretmen sınıfına ödev ya da yazılı verir; öğrenci aynı formla kendine ekler (sınıf ve duyuru alanları kapalı).
 $('new-homework').onclick = () => {
   const form = $('homework-form');
   form.reset();
   formError(form, '');
   for (const set of form.querySelectorAll('fieldset.teacher-only')) set.disabled = !isTeacher();
-  if (isTeacher()) {
-    classOptions(form.elements.classId);
-    catalogs.clear(); // yeni eklenen sorular ve üniteler de listede olsun
-    fillTestUnits();
-  }
+  if (isTeacher()) classOptions(form.elements.classId);
   form.elements.due.min = todayIso();
   $('homework-dialog').showModal();
 };
@@ -1183,14 +1139,13 @@ onSubmit($('homework-form'), async (e) => {
       return loadHomework();
     }
     const announce = f.announce.checked;
-    const hw = await api('/api/homework', { method: 'POST', json: { ...item, classId: Number(f.classId.value), unit: f.unit.value, announce } });
+    const hw = await api('/api/homework', { method: 'POST', json: { ...item, classId: Number(f.classId.value), announce } });
     // Duyuru sınıf grubuna normal mesaj olarak gider; telefon bildirimini de o getirir.
     let failed = '';
     if (announce) {
       const cls = me.classes.find((c) => c.id === hw.classId);
-      const lines = [t(hw.kind === 'exam' ? 'examAnnouncement' : 'hwAnnouncement', { subject: hw.subject, title: hw.title, due: dateLabel(hw.due) })];
-      if (hw.unit) lines.push(t('announceTest', { unit: hw.unit }));
-      await api(`/api/convos/${cls.convoId}/messages`, { method: 'POST', json: { body: lines.join('\n') } })
+      const body = t(hw.kind === 'exam' ? 'examAnnouncement' : 'hwAnnouncement', { subject: hw.subject, title: hw.title, due: dateLabel(hw.due) });
+      await api(`/api/convos/${cls.convoId}/messages`, { method: 'POST', json: { body } })
         .catch((err) => { failed = t('announceFailed', { error: err.message }); });
     }
     $('homework-dialog').close();
@@ -1448,16 +1403,13 @@ function mixChoices(q) {
 
 function startQuiz(subject, unit, all, lesson = false, mistakes = false) {
   const list = (lesson ? all : shuffle([...all]).slice(0, QUIZ_SIZE)).map(mixChoices);
-  run = { subject, unit, all, list, multiple: list.filter((q) => q.choices).length, index: 0, right: 0, open: 0, marks: [], lesson, mistakes,
-    resultId: undefined, saving: Promise.resolve() };
+  run = { subject, unit, all, list, multiple: list.filter((q) => q.choices).length, index: 0, right: 0, open: 0, marks: [], lesson, mistakes, saving: Promise.resolve() };
   $('quiz-subject').textContent = unit || t('otherUnit');
   showQuizPanel('run');
   renderQuestion();
 }
 
-// Ödev testi (sonuç satırı daha ilk cevapta açılmıştır) yarıda bırakılıyorsa sorulur; vazgeçilirse false döner.
 function endQuiz() {
-  if (run.resultId && run.index < run.list.length && !confirm(t('leaveTestConfirm'))) return false;
   const { mistakes, saving } = run;
   run = null;
   if (mistakes) {
@@ -1467,18 +1419,13 @@ function endQuiz() {
     showQuizPanel(openSubject ? 'units' : 'home');
     saving.then(() => loadQuiz()); // listede yeni puan görünsün
   }
-  return true;
 }
 
-// Her cevaptan sonra çağrılır. Sunucu yarım sonucu yalnızca çözülmemiş ödev testinde kaydeder (id döner),
-// böylece cevapları görüp son soruda çıkan öğrenci testi baştan çözmüş sayılmaz. done: test bitti, her sonuç kaydedilir.
-function saveResult(done) {
-  const r = run;
-  const { subject, unit, right: correct, multiple: total } = r;
-  r.saving = r.saving
-    .then(() => api('/api/quiz/results', { method: 'POST', json: { subject, unit, correct, total, done, id: r.resultId } }))
-    .then(({ id }) => { r.resultId = id; })
-    .catch((err) => { if (done) $('quiz-error').textContent = err.message; });
+// Test bitince çağrılır; yarıda bırakılan test kaydedilmez.
+function saveResult() {
+  const { subject, unit, right: correct, multiple: total } = run;
+  run.saving = api('/api/quiz/results', { method: 'POST', json: { subject, unit, correct, total } })
+    .catch((err) => { $('quiz-error').textContent = err.message; });
 }
 $('quiz-back').onclick = endQuiz;
 
@@ -1560,7 +1507,6 @@ function renderQuestion() {
         if (!ok) button.append(icon('close'));
         mark(ok ? 'right' : 'wrong');
         if (!run.lesson && !isTeacher()) api('/api/quiz/mistakes', { method: 'POST', json: { subject: run.subject, q: q.q, ok } }).catch(() => {});
-        if (!run.lesson && !run.mistakes && !isTeacher()) saveResult(false);
         feedback.className = `feedback ${ok ? 'ok' : 'bad'}`;
         feedback.textContent = ok ? t('correct') : t('wrong', { letter: LETTERS[q.answer] });
         feedback.hidden = false;
@@ -1609,7 +1555,7 @@ function nextQuestion() {
     result.append(h('div', { className: 'quiz-actions' }, h('button', { type: 'button', className: 'primary', textContent: t('backToMistakes'), onclick: endQuiz })));
     return $('quiz-card').replaceChildren(result);
   }
-  if (multiple && !isTeacher() && !lesson) saveResult(true);
+  if (multiple && !isTeacher() && !lesson) saveResult();
   result.append(h('div', { className: 'quiz-actions' },
     h('button', { type: 'button', textContent: t('backToUnits'), onclick: endQuiz }),
     lesson ? h('button', { type: 'button', textContent: t('tryAgain'), onclick: () => startQuiz(subject, unit, all, true) }) : '',
