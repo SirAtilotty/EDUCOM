@@ -24,6 +24,8 @@ const typing = new Map(); // "sohbet:kişi" -> { convoId, name, kind, timer }
 
 async function api(url, options = {}) {
   const init = { method: options.method || 'GET', headers: {} };
+  // Yanıtsız kalan istek formu sonsuza dek kilitlemesin; dosya yüklemesi uzun sürebilir, ona sınır yok.
+  if (!options.body) init.signal = AbortSignal.timeout(20000);
   if (options.json !== undefined) {
     init.body = JSON.stringify(options.json);
     init.headers['Content-Type'] = 'application/json';
@@ -40,6 +42,21 @@ async function api(url, options = {}) {
   if (res.status === 401 && me) showAuth();
   if (!res.ok) throw new Error(t(`err.${data.error || 'serverError'}`));
   return data;
+}
+
+// Yanıt gelmeden ikinci dokunuş aynı şeyi iki kez göndermesin.
+function onSubmit(form, handler) {
+  let busy = false;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    try {
+      await handler(e);
+    } finally {
+      busy = false;
+    }
+  });
 }
 
 function h(tag, props = {}, ...children) {
@@ -69,7 +86,7 @@ function avatar(name, id, group = false) {
 }
 
 const formError = (form, text) => { form.querySelector('.error').textContent = text; };
-const isVoice = (file) => /\.(webm|ogg)$/.test(file);
+const isVoice = (file) => /\.(webm|ogg|m4a)$/.test(file);
 const isDoc = (file) => /\.(pdf|docx?|xlsx?|pptx?)$/.test(file);
 // Belgede mesaj metni dosyanın adıdır.
 const snippet = (body, image) => (!image || isDoc(image) ? body : t(isVoice(image) ? 'voice' : 'photo'));
@@ -110,6 +127,9 @@ function shuffle(list) {
 
 // ---- Giriş
 function showAuth() {
+  switchDraft(null);
+  drafts.clear();
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   me = null;
   current = null;
   if (events) events.close();
@@ -151,8 +171,7 @@ function renderMe() {
 }
 
 function authSubmit(form, url) {
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  onSubmit(form, async () => {
     formError(form, '');
     try {
       await showApp(await api(url, { method: 'POST', json: Object.fromEntries(new FormData(form)) }));
@@ -185,6 +204,7 @@ function showTab(name) {
   $('app').classList.toggle('wide', name !== 'chats');
   $('open-new').hidden = name !== 'chats';
   if (name !== 'chats' && current) closeChat();
+  pushDepth();
   if (name === 'homework') loadHomework();
   if (name === 'quiz' && !run) loadQuiz();
   if (name === 'notes') loadNotes();
@@ -238,7 +258,7 @@ function reconnect() {
 
 async function resync() {
   await loadConvos();
-  if (current) await openConvo(current, false);
+  if (current) await openConvo(current);
   if (tab === 'homework') loadHomework();
   if (tab === 'notes') loadNotes();
 }
@@ -308,6 +328,21 @@ function updateTicks() {
     el.title = t(read ? 'read' : 'sent');
     el.replaceChildren(icon(read ? 'checks' : 'check'), h('span', { className: 'sr', textContent: el.title }));
   }
+  // Grupta çift tik herkes okuyunca çıktığı için ayrıca kaç kişinin gördüğü yazar; dokununca kimin görmediği açılır.
+  const people = others(convo);
+  for (const el of $('messages').querySelectorAll('.message.mine .seen')) {
+    const id = Number(el.closest('.message').dataset.id);
+    el.textContent = t('seenCount', { seen: people.filter((m) => m.lastRead >= id).length, total: people.length });
+  }
+}
+
+function showSeen(m) {
+  const people = others(convos.find((c) => c.id === m.convoId)).sort((a, z) => a.name.localeCompare(z.name, locale()));
+  const part = (key, list) => [h('h3', { textContent: t(key, { count: list.length }) }),
+    h('p', { textContent: list.map((x) => x.name).join(', ') || '–' })];
+  $('seen-list').replaceChildren(...part('notSeenBy', people.filter((x) => x.lastRead < m.id)),
+    ...part('seenBy', people.filter((x) => x.lastRead >= m.id)));
+  $('seen-dialog').showModal();
 }
 
 // ---- Mesaj sesi
@@ -446,6 +481,7 @@ function renderConvos() {
 
 // ---- Açık sohbet
 function closeChat() {
+  switchDraft(null);
   current = null;
   setReply(null);
   $('app').classList.remove('in-chat');
@@ -476,13 +512,25 @@ function renderHeader() {
   if (ro && replyTo) setReply(null);
 }
 
-async function openConvo(id, navigate = true) {
+// Yarım kalan yazı yazıldığı sohbette bekler; başka sohbete ya da hesaba taşınmaz. Süren ses kaydı atılır:
+// sohbetten çıkınca mikrofon açık kalmasın.
+const drafts = new Map(); // sohbet -> yazı
+function switchDraft(id) {
+  stopRecording(false);
+  if (current) drafts.set(current, $('text').value);
+  $('text').value = drafts.get(id) || '';
+  updateSendButtons();
+}
+
+async function openConvo(id) {
   const convo = convos.find((c) => c.id === id);
   if (!convo) return closeChat();
-  // Telefonda geri tuşu uygulamadan çıkmak yerine listeye dönsün.
-  if (navigate && current === null) history.pushState({ chat: true }, '');
-  if (current !== id) setReply(null);
+  if (current !== id) {
+    setReply(null);
+    switchDraft(id);
+  }
   current = id;
+  pushDepth();
   $('app').classList.add('in-chat');
   $('no-chat').hidden = true;
   $('chat-open').hidden = false;
@@ -585,7 +633,8 @@ function messageEl(m) {
   if (m.body && !(m.image && isDoc(m.image))) bubble.append(h('p', { textContent: m.body }));
   bubble.append(h('span', { className: 'meta' },
     h('time', { textContent: clock(m.at), title: new Date(m.at).toLocaleString(locale()) }),
-    mine ? h('span', { className: 'ticks' }) : ''));
+    mine ? h('span', { className: 'ticks' }) : '',
+    mine && convo && others(convo).length > 1 ? h('button', { type: 'button', className: 'seen', onclick: () => showSeen(m) }) : ''));
   el.append(bubble);
   // Sınıf grubunda öğrenci yazamadığı için yanıt da veremez.
   if (!readOnly(convo)) {
@@ -693,23 +742,27 @@ $('text').addEventListener('input', () => {
   if ($('text').value.trim()) sendTyping('text');
 });
 
-$('send-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('send-form'), async () => {
   if (recorder) return stopRecording(true);
-  const body = $('text').value.trim();
+  const written = $('text').value;
+  const body = written.trim();
   if (!body || !current) return;
   const id = current;
   $('send-error').textContent = '';
   try {
     const message = await api(`/api/convos/${id}/messages`, { method: 'POST', json: { body, replyTo: replyParam(id) } });
     // Metin ancak sunucu kaydettikten sonra silinir; hata olursa kullanıcının yazdığı kaybolmaz.
-    $('text').value = '';
+    // Yalnızca giden kısım silinir: bu arada yazdığı devamı kalır.
+    const rest = (value) => (value.startsWith(written) ? value.slice(written.length) : value);
     lastTyping = 0;
-    updateSendButtons();
     if (current === id) {
+      $('text').value = rest($('text').value);
       setReply(null);
       addMessage(message);
+    } else {
+      drafts.set(id, rest(drafts.get(id) || ''));
     }
+    updateSendButtons();
     loadConvos();
   } catch (err) {
     $('send-error').textContent = err.message;
@@ -735,7 +788,10 @@ async function shrink(file, maxSide = MAX_SIDE, quality = 0.85) {
       width: Math.round(bitmap.width * scale),
       height: Math.round(bitmap.height * scale),
     });
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // JPEG saydamlık taşımaz; saydam yerler siyah çıkmasın
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
     return await new Promise((resolve) => canvas.toBlob((b) => resolve(b || file), 'image/jpeg', quality));
   } catch {
@@ -790,6 +846,7 @@ function stopRecording(send) {
 
 $('record').onclick = async () => {
   if (recorder || !current) return;
+  const id = current;
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -797,8 +854,13 @@ $('record').onclick = async () => {
     $('send-error').textContent = t('micDenied');
     return;
   }
+  // İzin penceresi açıkken sohbetten çıkıldıysa ya da kayıt zaten başladıysa mikrofon kapanır.
+  if (recorder || current !== id) {
+    for (const track of stream.getTracks()) track.stop();
+    return;
+  }
   const chunks = [];
-  recording = { id: current, stream, chunks, started: Date.now(), send: false };
+  recording = { id, stream, chunks, started: Date.now(), send: false };
   recorder = new MediaRecorder(stream);
   recorder.ondataavailable = (e) => chunks.push(e.data);
   lastTyping = 0;
@@ -810,7 +872,7 @@ $('record').onclick = async () => {
   };
   recording.tick = setInterval(tick, 500);
   recorder.onstop = () => {
-    const { id, send, started } = recording;
+    const { send, started } = recording;
     clearInterval(recording.tick);
     for (const track of stream.getTracks()) track.stop();
     recorder = null;
@@ -826,16 +888,46 @@ $('rec-cancel').onclick = () => stopRecording(false);
 
 // ---- Geri tuşu ve fotoğraf
 $('back').onclick = () => history.back();
+// Uygulamada kaç ekran derindeyiz: sohbet listesi 0; açık sohbet ve öbür sekmeler 1; ünite listesi 2; test 3.
+function viewDepth() {
+  if (!me) return 0;
+  if (tab === 'chats') return (current ? 1 : 0) + ($('photo-dialog').open ? 1 : 0);
+  if (tab !== 'quiz') return 1;
+  return $('quiz-run').hidden ? ($('quiz-home').hidden ? 2 : 1) : 3;
+}
+
+// Her ekran için geçmişe bir kayıt konur; telefonun geri tuşu uygulamadan çıkmak yerine bir ekran geri gider.
+let goingBack = false;
+function pushDepth() {
+  if (goingBack) return;
+  for (let d = (history.state?.depth || 0) + 1; d <= viewDepth(); d++) history.pushState({ depth: d }, '');
+}
+
+// Bir ekran geri. Öğrenci testten çıkmaktan vazgeçtiyse false.
+function stepBack() {
+  if ($('photo-dialog').open) $('photo-dialog').close();
+  else if (tab === 'chats') closeChat();
+  else if (tab !== 'quiz' || !$('quiz-home').hidden) showTab('chats');
+  else if (!$('quiz-run').hidden) return endQuiz();
+  else quizHome();
+  return true;
+}
+
 addEventListener('popstate', () => {
-  if ($('photo-dialog').open) return $('photo-dialog').close();
-  if (me && current) closeChat();
+  const depth = history.state?.depth || 0;
+  // Ekrandaki düğmelerle zaten geri gelindiyse geçmişteki fazla kayıt atlanır.
+  if (viewDepth() <= depth) return depth ? history.back() : undefined;
+  goingBack = true;
+  while (viewDepth() > depth && stepBack());
+  goingBack = false;
+  pushDepth(); // testten çıkmaktan vazgeçildiyse kayıt geri konur
 });
 
 // Fotoğraf uygulama içinde büyür; yeni sekme açılınca telefonda oturum çerezi gitmiyordu.
 function showPhoto(src, alt) {
   Object.assign($('photo-big'), { src, alt });
-  history.pushState({ photo: true }, '');
   $('photo-dialog').showModal();
+  pushDepth();
 }
 $('photo-dialog').onclick = () => history.back();
 $('photo-dialog').oncancel = (e) => { e.preventDefault(); history.back(); };
@@ -870,8 +962,7 @@ $('people').addEventListener('change', () => {
   $('title-field').hidden = $('new-form').querySelectorAll('[name=user]:checked').length < 2;
 });
 
-$('new-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('new-form'), async (e) => {
   const form = e.target;
   const userIds = [...form.querySelectorAll('[name=user]:checked')].map((c) => Number(c.value));
   try {
@@ -894,6 +985,7 @@ $('open-group').onclick = async () => {
   formError(form, '');
   form.elements.title.value = convo.title;
   form.elements.title.required = !isClass;
+  form.elements.title.readOnly = readOnly(convo); // yazamadığı grubun adını da değiştiremez (sunucu da reddeder)
   for (const id of ['group-title-field', 'group-add-section', 'leave-group', 'group-save']) $(id).hidden = isClass;
   $('class-group-hint').hidden = !isClass;
   // Öğretmenler üstte, sonra ada göre.
@@ -911,8 +1003,7 @@ $('open-group').onclick = async () => {
   $('group-dialog').showModal();
 };
 
-$('group-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('group-form'), async (e) => {
   const form = e.target;
   const id = current;
   const convo = convos.find((c) => c.id === id);
@@ -960,17 +1051,49 @@ async function loadHomework() {
 
 function homeworkEl(hw) {
   const days = daysUntil(hw.due);
+  const exam = hw.kind === 'exam';
   const when = days < 0 ? t('dueOver') : days === 0 ? t('dueToday') : days === 1 ? t('dueTomorrow') : t('dueIn', { count: days });
   const state = days < 0 ? 'over' : days <= 1 ? 'soon' : '';
-  return h('li', { className: `card hw ${state}` },
+  return h('li', { className: `card hw ${state}${exam ? ' exam' : ''}` },
     h('div', { className: 'card-top' },
+      exam ? h('span', { className: 'chip exam-chip', textContent: t('kindExam') }) : '',
       h('span', { className: 'chip', textContent: hw.subject }),
       h('span', { className: 'due' }, icon('calendar'), `${dateLabel(hw.due)} · ${when}`)),
     h('p', { className: 'card-title', textContent: hw.title }),
     hw.body ? h('p', { className: 'card-body', textContent: hw.body }) : '',
+    ...homeworkTest(hw, exam),
     h('div', { className: 'card-foot' },
-      h('span', { textContent: isTeacher() ? `${hw.className} · ${hw.teacherName}` : hw.teacherName }),
-      hw.teacherId === me.id ? deleteButton(() => deleteHomework(hw)) : ''));
+      h('span', { textContent: hw.own ? t('ownTag') : isTeacher() ? `${hw.className} · ${hw.teacherName}` : hw.teacherName }),
+      hw.own || hw.teacherId === me.id ? deleteButton(() => deleteHomework(hw)) : ''));
+}
+
+// Ödeve bağlı test: öğrenci çözer ya da puanını görür; öğretmen sınıfta kimin çözdüğünü ve ortalamayı görür.
+// Yazılıda öğrenciye o dersin ünitelerine giden "Çalış" düğmesi çıkar.
+function homeworkTest(hw, exam) {
+  if (!hw.unit) {
+    return exam && !isTeacher() ? [h('button', { type: 'button', className: 'hw-action', textContent: t('study'), onclick: () => openTest(hw.subject) })] : [];
+  }
+  const label = h('p', { className: 'hw-test', textContent: t('linkedTest', { unit: hw.unit }) });
+  if (!isTeacher()) {
+    return [label, ...(hw.result
+      ? [h('p', { className: 'hw-score', textContent: t('testDone', { correct: hw.result.correct, total: hw.result.total }) })]
+      : [h('p', { className: 'hint', textContent: t('testOnce') }), h('button', { type: 'button', className: 'primary hw-action', textContent: t('solveTest'), onclick: () => openTest(hw.subject, hw.unit) })])];
+  }
+  const done = hw.results.filter((r) => r.total);
+  const pct = done.length && Math.round((done.reduce((n, r) => n + r.correct, 0) / done.reduce((n, r) => n + r.total, 0)) * 100);
+  const summary = done.length ? t('testStats', { done: done.length, students: hw.results.length, pct }) : t('testNone', { students: hw.results.length });
+  return [label, h('details', { className: 'hw-results' }, h('summary', { textContent: summary }),
+    h('ul', {}, ...hw.results.map((r) => h('li', { className: r.total ? '' : 'missing' },
+      h('span', { textContent: r.name }), h('span', { textContent: r.total ? `${r.correct}/${r.total}` : t('notDone') })))))];
+}
+
+// Ödev kartından Tekrar'a: dersin ünite listesi açılır, bağlı test varsa doğrudan test başlar.
+async function openTest(subject, unit) {
+  showTab('quiz');
+  await loadQuiz();
+  if (!quiz?.subjects.some((s) => s.subject === subject)) return;
+  openUnits(subject);
+  if (unit) openUnit(subject, unit);
 }
 
 function renderHomework() {
@@ -986,39 +1109,68 @@ function renderHomework() {
 async function deleteHomework(hw) {
   if (!confirm(t('deleteHomeworkConfirm'))) return;
   try {
-    await api(`/api/homework/${hw.id}`, { method: 'DELETE' });
+    await api(hw.own ? `/api/homework/own/${hw.id}` : `/api/homework/${hw.id}`, { method: 'DELETE' });
     loadHomework();
   } catch (err) {
     $('homework-error').textContent = err.message;
   }
 }
 
+// Öğretmen ödeve ünite testi bağlayabilir: seçili sınıfın seviyesinde, yazılan dersin üniteleri listelenir.
+const catalogs = new Map(); // sınıf seviyesi -> /api/quiz yanıtı (söz)
+async function fillTestUnits() {
+  const f = $('homework-form').elements;
+  const grade = me.classes.find((c) => c.id === Number(f.classId.value))?.grade;
+  if (!grade) return;
+  if (!catalogs.has(grade)) catalogs.set(grade, api(`/api/quiz?grade=${grade}`).catch(() => catalogs.delete(grade) && null));
+  const subject = (await catalogs.get(grade))?.subjects.find((s) => s.subject === f.subject.value.trim());
+  const units = subject ? subject.units.filter((u) => u.count) : [];
+  const keep = f.unit.value;
+  f.unit.replaceChildren(h('option', { value: '', textContent: t('noTest') }), ...units.map((u) => h('option', { value: u.name, textContent: u.name })));
+  f.unit.value = units.some((u) => u.name === keep) ? keep : '';
+}
+$('homework-form').elements.classId.onchange = fillTestUnits;
+$('homework-form').elements.subject.oninput = fillTestUnits;
+
+// Öğretmen sınıfına ödev ya da yazılı verir; öğrenci aynı formla kendine ekler (sınıf, test ve duyuru alanları kapalı).
 $('new-homework').onclick = () => {
   const form = $('homework-form');
   form.reset();
   formError(form, '');
-  classOptions(form.elements.classId);
+  for (const set of form.querySelectorAll('fieldset.teacher-only')) set.disabled = !isTeacher();
+  if (isTeacher()) {
+    classOptions(form.elements.classId);
+    catalogs.clear(); // yeni eklenen sorular ve üniteler de listede olsun
+    fillTestUnits();
+  }
   form.elements.due.min = todayIso();
   $('homework-dialog').showModal();
 };
 
-$('homework-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('homework-form'), async (e) => {
   const form = e.target;
   const f = form.elements;
+  const item = { kind: f.kind.value, subject: f.subject.value, title: f.title.value, body: f.body.value, due: f.due.value };
   try {
-    const hw = await api('/api/homework', {
-      method: 'POST',
-      json: { classId: Number(f.classId.value), subject: f.subject.value, title: f.title.value, body: f.body.value, due: f.due.value },
-    });
-    // Duyuru sınıf grubuna normal mesaj olarak gider; böylece herkese bildirim de ulaşır.
-    if (f.announce.checked) {
+    if (!isTeacher()) {
+      await api('/api/homework/own', { method: 'POST', json: item });
+      $('homework-dialog').close();
+      return loadHomework();
+    }
+    const announce = f.announce.checked;
+    const hw = await api('/api/homework', { method: 'POST', json: { ...item, classId: Number(f.classId.value), unit: f.unit.value, announce } });
+    // Duyuru sınıf grubuna normal mesaj olarak gider; telefon bildirimini de o getirir.
+    let failed = '';
+    if (announce) {
       const cls = me.classes.find((c) => c.id === hw.classId);
-      const body = t('hwAnnouncement', { subject: hw.subject, title: hw.title, due: dateLabel(hw.due) });
-      await api(`/api/convos/${cls.convoId}/messages`, { method: 'POST', json: { body } }).catch(() => {});
+      const lines = [t(hw.kind === 'exam' ? 'examAnnouncement' : 'hwAnnouncement', { subject: hw.subject, title: hw.title, due: dateLabel(hw.due) })];
+      if (hw.unit) lines.push(t('announceTest', { unit: hw.unit }));
+      await api(`/api/convos/${cls.convoId}/messages`, { method: 'POST', json: { body: lines.join('\n') } })
+        .catch((err) => { failed = t('announceFailed', { error: err.message }); });
     }
     $('homework-dialog').close();
-    loadHomework();
+    await loadHomework();
+    if (failed) $('homework-error').textContent = failed;
   } catch (err) {
     formError(form, err.message);
   }
@@ -1066,8 +1218,7 @@ function renderAdmin() {
 }
 $('admin-search').oninput = renderAdmin;
 
-$('invite-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('invite-form'), async (e) => {
   const form = e.target;
   const f = form.elements;
   formError(form, '');
@@ -1097,8 +1248,7 @@ function openPerson(u) {
   $('person-dialog').showModal();
 }
 
-$('person-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('person-form'), async (e) => {
   try {
     await api(`/api/admin/users/${managed.id}/classes`, { method: 'PUT', json: { classes: classList(e.target.elements.classes.value) } });
     if (managed.id === me.id) me = await api('/api/me');
@@ -1140,6 +1290,7 @@ function showQuizPanel(name) {
   for (const panel of ['home', 'units', 'run', 'mistakes']) $(`quiz-${panel}`).hidden = panel !== name;
   $('mistakes-open').hidden = name !== 'home';
   $('view-quiz').scrollTop = 0;
+  pushDepth();
 }
 
 async function loadQuiz(grade) {
@@ -1182,6 +1333,7 @@ $('quiz-grade').onchange = () => {
 };
 
 function openUnits(subject) {
+  run = null; // yarım testteyken başka ödevin testine geçilmiş olabilir
   openSubject = subject;
   renderUnits();
   showQuizPanel('units');
@@ -1213,10 +1365,11 @@ function scoreEl({ correct, total, students }) {
   return [h('span', { className: `unit-score${pct < 50 ? ' weak' : ''}`, textContent: text }), bar(correct / total, pct < 50)];
 }
 
-$('units-back').onclick = () => {
+function quizHome() {
   openSubject = null;
   showQuizPanel('home');
-};
+}
+$('units-back').onclick = quizHome;
 
 async function openUnit(subject, unit, lesson = false) {
   const params = new URLSearchParams({ subject, unit });
@@ -1249,21 +1402,48 @@ async function openMistakes() {
   }
 }
 $('mistakes-open').onclick = openMistakes;
-$('mistakes-back').onclick = () => showQuizPanel('home');
+$('mistakes-back').onclick = quizHome;
+
+// Şıklar da her seferinde karışır: bazı ünitelerde doğru cevap hep aynı harfte toplanmıştı, öğrenci okumadan tahmin edebiliyordu.
+function mixChoices(q) {
+  if (!q.choices) return q;
+  const order = shuffle(q.choices.map((_, i) => i));
+  return { ...q, choices: order.map((i) => q.choices[i]), answer: order.indexOf(q.answer) };
+}
 
 function startQuiz(subject, unit, all, lesson = false, mistakes = false) {
-  run = { subject, unit, all, list: lesson ? all : shuffle([...all]).slice(0, QUIZ_SIZE), index: 0, right: 0, open: 0, lesson, mistakes };
+  const list = (lesson ? all : shuffle([...all]).slice(0, QUIZ_SIZE)).map(mixChoices);
+  run = { subject, unit, all, list, multiple: list.filter((q) => q.choices).length, index: 0, right: 0, open: 0, lesson, mistakes,
+    resultId: undefined, saving: Promise.resolve() };
   $('quiz-subject').textContent = unit || t('otherUnit');
   showQuizPanel('run');
   renderQuestion();
 }
 
+// Ödev testi (sonuç satırı daha ilk cevapta açılmıştır) yarıda bırakılıyorsa sorulur; vazgeçilirse false döner.
 function endQuiz() {
-  const { mistakes } = run;
+  if (run.resultId && run.index < run.list.length && !confirm(t('leaveTestConfirm'))) return false;
+  const { mistakes, saving } = run;
   run = null;
-  if (mistakes) return openMistakes();
-  showQuizPanel(openSubject ? 'units' : 'home');
-  loadQuiz();
+  if (mistakes) {
+    showQuizPanel('mistakes');
+    openMistakes();
+  } else {
+    showQuizPanel(openSubject ? 'units' : 'home');
+    saving.then(() => loadQuiz()); // listede yeni puan görünsün
+  }
+  return true;
+}
+
+// Her cevaptan sonra çağrılır. Sunucu yarım sonucu yalnızca çözülmemiş ödev testinde kaydeder (id döner),
+// böylece cevapları görüp son soruda çıkan öğrenci testi baştan çözmüş sayılmaz. done: test bitti, her sonuç kaydedilir.
+function saveResult(done) {
+  const r = run;
+  const { subject, unit, right: correct, multiple: total } = r;
+  r.saving = r.saving
+    .then(() => api('/api/quiz/results', { method: 'POST', json: { subject, unit, correct, total, done, id: r.resultId } }))
+    .then(({ id }) => { r.resultId = id; })
+    .catch((err) => { if (done) $('quiz-error').textContent = err.message; });
 }
 $('quiz-back').onclick = endQuiz;
 
@@ -1336,6 +1516,7 @@ function renderQuestion() {
         if (ok) run.right++;
         else button.classList.add('wrong');
         if (!run.lesson && !isTeacher()) api('/api/quiz/mistakes', { method: 'POST', json: { subject: run.subject, q: q.q, ok } }).catch(() => {});
+        if (!run.lesson && !run.mistakes && !isTeacher()) saveResult(false);
         feedback.className = `feedback ${ok ? 'ok' : 'bad'}`;
         feedback.textContent = ok ? t('correct') : t('wrong', { letter: LETTERS[q.answer] });
         feedback.hidden = false;
@@ -1369,7 +1550,7 @@ function nextQuestion() {
   if (run.index < run.list.length) return renderQuestion();
   $('quiz-bar').style.width = '100%';
   $('quiz-progress').textContent = '';
-  const multiple = run.list.filter((q) => q.choices).length;
+  const { multiple } = run;
   const result = h('div', { className: 'result' });
   const good = run.right * 2 >= multiple; // yarısı ve üstü; yalnızca açık uçlu sorular varsa da sevinir
   result.append(mascot(good ? 'happy' : 'idle', t(run.lesson ? 'mascotDone' : good ? 'mascotTestGood' : 'mascotTestLow')));
@@ -1383,10 +1564,7 @@ function nextQuestion() {
     result.append(h('div', { className: 'quiz-actions' }, h('button', { type: 'button', className: 'primary', textContent: t('backToMistakes'), onclick: endQuiz })));
     return $('quiz-card').replaceChildren(result);
   }
-  if (multiple && !isTeacher() && !lesson) {
-    api('/api/quiz/results', { method: 'POST', json: { subject, unit, correct: run.right, total: multiple } })
-      .catch((err) => { $('quiz-error').textContent = err.message; });
-  }
+  if (multiple && !isTeacher() && !lesson) saveResult(true);
   result.append(h('div', { className: 'quiz-actions' },
     h('button', { type: 'button', textContent: t('backToUnits'), onclick: endQuiz }),
     lesson ? h('button', { type: 'button', textContent: t('tryAgain'), onclick: () => startQuiz(subject, unit, all, true) }) : '',
@@ -1441,8 +1619,7 @@ function openQuestionDialog() {
 $('new-question').onclick = openQuestionDialog;
 $('new-question-unit').onclick = openQuestionDialog;
 
-$('question-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('question-form'), async (e) => {
   const form = e.target;
   const f = form.elements;
   // Arada boş şık bırakıldıysa şıklar sıkıştırılır; doğru cevap aynı metni göstermeye devam eder.
@@ -1519,8 +1696,7 @@ $('new-note').onclick = async () => {
   $('note-dialog').showModal();
 };
 
-$('note-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('note-form'), async (e) => {
   const form = e.target;
   const f = form.elements;
   try {
@@ -1598,6 +1774,71 @@ $('wall-file').addEventListener('change', async (e) => {
   $('look-form').elements.wall.value = 'photo';
 });
 
+// ---- EDUCOM ETA: tahtadaki kodu yazan kişi bir ders saati boyunca o tahtaya dosya gönderir.
+const MAX_BOARD_FILE = 50 * 1024 * 1024; // sunucudaki sınırla aynı
+
+function renderBoard(pair) {
+  const paired = Boolean(pair.board);
+  $('board-pair').hidden = paired;
+  $('board-paired').hidden = !paired;
+  $('board-connect').hidden = paired;
+  $('board-disconnect').hidden = !paired;
+  $('board-form').elements.code.required = !paired;
+  if (paired) $('board-status').textContent = t('boardConnected', { board: pair.board, time: clock(pair.expires) });
+}
+
+$('open-board').onclick = async () => {
+  const form = $('board-form');
+  form.reset();
+  formError(form, '');
+  $('board-result').textContent = '';
+  renderBoard({});
+  $('board-dialog').showModal();
+  try {
+    renderBoard(await api('/api/board/pair'));
+  } catch (err) {
+    formError(form, err.message);
+  }
+};
+
+onSubmit($('board-form'), async (e) => {
+  const form = e.target;
+  formError(form, '');
+  try {
+    renderBoard(await api('/api/board/pair', { method: 'POST', json: { code: form.elements.code.value } }));
+  } catch (err) {
+    formError(form, err.message);
+  }
+});
+
+$('board-disconnect').onclick = async () => {
+  try {
+    await api('/api/board/pair', { method: 'DELETE' });
+    renderBoard({});
+  } catch (err) {
+    formError($('board-form'), err.message);
+  }
+};
+
+// Fotoğraf küçültülmeden gider: tahtada tam boyutta görünsün.
+$('board-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const form = $('board-form');
+  formError(form, '');
+  if (file.size > MAX_BOARD_FILE) return formError(form, t('boardFileTooLarge'));
+  $('board-result').textContent = t('sendingFile');
+  try {
+    const sent = await api(`/api/board/files?${new URLSearchParams({ name: file.name })}`, { method: 'POST', body: file });
+    $('board-result').textContent = t('boardSent', { name: sent.name });
+  } catch (err) {
+    $('board-result').textContent = '';
+    formError(form, err.message);
+    if (err.message === t('err.boardNotPaired')) renderBoard({});
+  }
+});
+
 // ---- Profil
 $('open-profile').onclick = () => {
   const form = $('profile-form');
@@ -1612,8 +1853,7 @@ $('open-profile').onclick = () => {
   $('profile-dialog').showModal();
 };
 
-$('profile-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+onSubmit($('profile-form'), async (e) => {
   const form = e.target;
   const json = { name: form.elements.name.value };
   if (form.elements.newPassword.value) {
@@ -1664,7 +1904,7 @@ for (const button of document.querySelectorAll('.lang-toggle')) {
     for (const error of document.querySelectorAll('.error')) error.textContent = '';
     if (!me) return;
     renderConvos();
-    if (current) openConvo(current, false);
+    if (current) openConvo(current);
     if (tab !== 'chats') showTab(tab);
     if (quiz && !run) renderSubjects();
     // Bildirim yazısı da yeni dile geçsin.

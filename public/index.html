@@ -93,6 +93,7 @@
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.3-2.9 7.9-7 9.5-4.1-1.6-7-5.2-7-9.5V6z"/><path d="m9 12 2.2 2.2L15 10.4"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></symbol>
   </svg>
 
   <main id="auth" class="auth" hidden>
@@ -128,6 +129,7 @@
         <h1>EDUCOM <small class="beta">(beta)</small></h1>
         <button id="open-new" class="icon-button" data-i18n-title="newChat" data-i18n-aria="newChat"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
         <button id="open-admin" class="icon-button admin-only" data-i18n-title="adminPanel" data-i18n-aria="adminPanel"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></button>
+        <button id="open-board" class="icon-button" data-i18n-title="boardSend" data-i18n-aria="boardSend"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg></button>
         <button id="open-look" class="icon-button" data-i18n-title="appearance" data-i18n-aria="appearance"><svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg></button>
         <button id="open-profile" class="avatar-button" data-i18n-title="profile" data-i18n-aria="profile"></button>
       </header>
@@ -147,7 +149,7 @@
         <div class="view-inner">
           <div class="view-head">
             <h2 data-i18n="tabHomework"></h2>
-            <button id="new-homework" class="primary teacher-only"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span data-i18n="giveHomework"></span></button>
+            <button id="new-homework" class="primary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> <span class="teacher-only" data-i18n="giveHomework"></span><span class="student-only" data-i18n="addOwn"></span></button>
           </div>
           <p id="homework-error" class="error" role="alert"></p>
           <ul id="homework-list" class="cards"></ul>
@@ -363,15 +365,32 @@
     </form>
   </dialog>
 
+  <dialog id="seen-dialog">
+    <form method="dialog" class="dialog-body">
+      <h2 data-i18n="seenTitle"></h2>
+      <div id="seen-list" class="seen-list"></div>
+      <div class="actions"><button class="primary" data-i18n="done"></button></div>
+    </form>
+  </dialog>
+
   <dialog id="homework-dialog">
     <form id="homework-form" method="dialog" class="dialog-body">
-      <h2 data-i18n="giveHomework"></h2>
-      <label><span data-i18n="class"></span> <select name="classId" required></select></label>
+      <h2><span class="teacher-only" data-i18n="giveHomework"></span><span class="student-only" data-i18n="addOwn"></span></h2>
+      <p class="hint student-only" data-i18n="ownHelp"></p>
+      <!-- Öğrencide kapalıdır: kapalı alanlar ne denetlenir ne gönderilir. -->
+      <fieldset class="teacher-only plain"><label><span data-i18n="class"></span> <select name="classId" required></select></label></fieldset>
+      <div class="kinds" role="radiogroup">
+        <label class="level"><input type="radio" name="kind" value="homework" checked> <span data-i18n="kindHomework"></span></label>
+        <label class="level"><input type="radio" name="kind" value="exam"> <span data-i18n="kindExam"></span></label>
+      </div>
       <label><span data-i18n="subject"></span> <input name="subject" list="subjects" maxlength="50" autocomplete="off" required></label>
       <label><span data-i18n="hwTitle"></span> <input name="title" maxlength="120" required></label>
-      <label><span data-i18n="hwDetails"></span> <textarea name="body" rows="4" maxlength="2000"></textarea></label>
+      <label><span data-i18n="hwDetails"></span> <textarea name="body" rows="3" maxlength="2000"></textarea></label>
       <label><span data-i18n="dueDate"></span> <input name="due" type="date" required></label>
-      <label class="check"><input type="checkbox" name="announce" checked> <span data-i18n="announce"></span></label>
+      <fieldset class="teacher-only plain">
+        <label><span data-i18n="linkUnitTest"></span> <select name="unit"></select></label>
+        <label class="check"><input type="checkbox" name="announce" checked> <span data-i18n="announce"></span></label>
+      </fieldset>
       <p class="error" role="alert"></p>
       <div class="actions">
         <button type="button" class="cancel" data-i18n="cancel"></button>
@@ -477,6 +496,27 @@
       </fieldset>
       <div class="actions">
         <button class="primary" value="ok" data-i18n="done"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="board-dialog">
+    <form id="board-form" method="dialog" class="dialog-body">
+      <h2 data-i18n="boardSend"></h2>
+      <div id="board-pair">
+        <p class="hint" data-i18n="boardHelp"></p>
+        <label><span data-i18n="boardCodeLabel"></span> <input name="code" inputmode="numeric" autocomplete="off" maxlength="7"></label>
+      </div>
+      <div id="board-paired" hidden>
+        <p id="board-status"></p>
+        <label class="button file-button"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> <span data-i18n="boardPick"></span><input id="board-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/jpeg,image/png,image/gif,image/webp" class="sr"></label>
+        <p id="board-result" class="hint" role="status"></p>
+      </div>
+      <p class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="board-disconnect" data-i18n="boardDisconnect" hidden></button>
+        <button type="button" class="cancel" data-i18n="done"></button>
+        <button id="board-connect" class="primary" value="ok" data-i18n="boardConnect"></button>
       </div>
     </form>
   </dialog>

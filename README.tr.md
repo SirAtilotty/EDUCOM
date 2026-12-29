@@ -6,13 +6,19 @@ Okul içi iletişim ve öğrenme uygulaması (TÜBİTAK 4006 prototipi). ATICOM 
 
 ## Özellikler
 
-- **Sınıf grupları:** Her sınıfın bir grubu vardır. Gruba yalnızca o sınıfın öğretmenleri yazar, öğrenciler okur.
-- **Ödev takibi:** Öğretmen kendi sınıfına ödev ve teslim tarihi girer. Sınıftaki öğrenciler ödevleri kalan gün sayısıyla görür. İstenirse ödev sınıf grubunda da duyurulur.
-- **Ders tekrarı:** Öğrenci kendi sınıf seviyesinde önce dersi, sonra üniteyi seçer ve o ünitenin sorularını çözer; her cevaptan sonra açıklamayı görür. Üniteler MEB'in 2026-2027 çerçeve yıllık planlarındaki sırayla gelir (9-11. sınıf Türkiye Yüzyılı Maarif Modeli, 12. sınıf mevcut program). 9. sınıfta 38 ünitenin her birinde en az 20 soru (toplam 763), 10. sınıfta her derste en az 140 soru (toplam 1120), 11 ve 12. sınıflarda her derste en az 70 soru (11. sınıfta 562, 12. sınıfta 560) vardır. Toplam 3005 soru. Öğretmenler istedikleri üniteye çoktan seçmeli ya da açık uçlu soru ekleyebilir. Öğrenci her ünitede son denemesinin sonucunu görür; öğretmen kendi sınıflarının ünite bazında toplam başarısını görür, %50'nin altındaki üniteler kırmızıdır. Sonuçlar ilerleme çubuğuyla gösterilir; öğrenci her dersin kartında kaç ünitenin testini çözdüğünü de görür.
+- **Sınıf grupları:** Her sınıfın bir grubu vardır. Gruba yalnızca o sınıfın öğretmenleri yazar, öğrenciler okur. Öğretmen mesajının altında kaç kişinin gördüğünü ("24/31 gördü") görür; dokununca kimin henüz görmediği listelenir. Sınıfa sonradan katılan (yeni kayıt ya da yıl sonunda sınıf atlayan) grubun yalnızca son 30 günlük mesajlarını görür; geçen yılın yazışmaları yeni gelenlere açılmaz.
+- **Ödev takibi:** Öğretmen kendi sınıfına ödev ya da yazılı tarihi girer. Sınıftaki öğrenciler bunları kalan gün sayısıyla görür. Ödev girilince sınıfa telefon bildirimi gider; istenirse ödev sınıf grubunda da duyurulur.
+  - **Ödev olarak ünite testi:** Öğretmen ödeve Tekrar'daki bir ünite testini bağlayabilir. Öğrenci testi ödev kartından çözer ve puanını kartta görür. Öğretmen kartta kaç öğrencinin çözdüğünü, sınıf ortalamasını ve öğrenci öğrenci puanları görür. Ödev verildikten sonraki ilk deneme sayılır; açıklamaları görüp yeniden çözmek öğretmenin gördüğünü değiştirmez. Bu deneme ilk cevaptan başlayarak kaydedilir: yarıda bırakılırsa cevaplanmayan sorular yanlış sayılır.
+  - **Yazılı tarihleri:** Yazılı kartında öğrenciyi o dersin ünitelerine götüren "Çalış" düğmesi vardır.
+  - **Kendime ekle:** Öğrenci kendine ödev ya da yazılı ekleyebilir; bunu yalnızca kendisi görür.
+  - **Akşam hatırlatması:** Teslimden önceki akşam (18:00 civarı) yarın teslim olan ödevi ya da yazılısı olan öğrencilere telefon bildirimi gider.
+  - "Yaptım" işareti bilerek yoktur: öğrencinin kendi beyanına dayanırdı.
+- **Ders tekrarı:** Öğrenci kendi sınıf seviyesinde önce dersi, sonra üniteyi seçer ve o ünitenin sorularını çözer; her cevaptan sonra açıklamayı görür. Sorular da şıklar da her testte karışık sırayla gelir. Üniteler MEB'in 2026-2027 çerçeve yıllık planlarındaki sırayla gelir (9-11. sınıf Türkiye Yüzyılı Maarif Modeli, 12. sınıf mevcut program). 9. sınıfta 38 ünitenin her birinde en az 20 soru (toplam 763), 10. sınıfta her derste en az 140 soru (toplam 1120), 11 ve 12. sınıflarda her derste en az 70 soru (11. sınıfta 562, 12. sınıfta 560) vardır. Toplam 3005 soru. Öğretmenler istedikleri üniteye çoktan seçmeli ya da açık uçlu soru ekleyebilir. Öğrenci her ünitede son denemesinin sonucunu görür; öğretmen kendi sınıflarının ünite bazında toplam başarısını görür, %50'nin altındaki üniteler kırmızıdır. Sonuçlar ilerleme çubuğuyla gösterilir; öğrenci her dersin kartında kaç ünitenin testini çözdüğünü de görür.
 - **Konu anlatımı:** 9-12. sınıflarda her dersin her ünitesinde, ünitenin konuları sırayla anlatılır: önce konu anlatılır, ardından öğrenci o konuyla ilgili bir soru çözer, açıklamayı görür ve sonraki konuya geçer. Sonunda doğrudan ünitenin testine geçebilir. Anlatım düz yazı yığını olarak değil, ara başlıklar, madde listeleri, kalın terimler, örnek kutuları ve formül kutularıyla gösterilir. Anlatıma ve testlere maskot OLY eşlik eder; OLY, OAL logosunun göz ve kaş takılmış hâlidir: soruya davet eder, doğru cevapta sevinir, yanlışta cesaret verir, test sonunda sonucu yorumlar. Toplam 530 konu (9. sınıf 127, 10. sınıf 139, 11. sınıf 122, 12. sınıf 142). Konu anlatımındaki cevaplar puan olarak kaydedilmez.
 - **Yanlışlarım:** Öğrencinin testlerde yanlış yaptığı sorular kaydedilir. Tekrar sekmesinin sağ altındaki "Yanlışlarım" düğmesi derslere göre yanlış sayısını gösterir (Matematik 3 yanlış, Fizik 5 yanlış gibi); öğrenci derse dokunup o soruları yeniden çözer. Doğru çözülen soru listeden çıkar. Konu anlatımındaki sorular buraya girmez.
 - **Gelişim notu:** Öğretmen, kendi sınıfındaki bir öğrenciye gidişatı hakkında not ve genel durum (çok iyi, iyi, orta, geliştirilmeli) gönderir. Notu yalnızca o öğrenci görür.
-- **Sohbet:** Özel ve grup sohbetleri, fotoğraf, sesli mesaj, belge (PDF, Word, Excel, PowerPoint; en çok 10 MB), yanıtlama, okundu bilgisi, "yazıyor…" göstergesi, telefon bildirimi. Öğrenciler birbirine yazamaz, yalnızca öğretmenlere yazabilir. Öğretmenin kurduğu grupta birden fazla öğrenci varsa öğrenciler sadece okur. Herkes kendi mesajını silebilir, öğretmenler öğrencilerin mesajlarını da silebilir. Son üye de çıkınca grup, fotoğraf ve sesleriyle birlikte silinir.
+- **Sohbet:** Özel ve grup sohbetleri, fotoğraf, sesli mesaj (Chrome, Firefox ve iPhone'daki Safari kayıtları), belge (PDF, Word, Excel, PowerPoint; en çok 10 MB), yanıtlama, okundu bilgisi, "yazıyor…" göstergesi, telefon bildirimi (Chrome, Firefox, Edge ve Safari; iPhone'da uygulamanın ana ekrana eklenmiş olması gerekir). Öğrenciler birbirine yazamaz, yalnızca öğretmenlere yazabilir. Öğretmenin kurduğu grupta birden fazla öğrenci varsa öğrenciler sadece okur. Herkes kendi mesajını silebilir, öğretmenler öğrencilerin mesajlarını da silebilir. Son üye de çıkınca grup, fotoğraf ve sesleriyle birlikte silinir.
+- **Hesap silme:** Kullanıcı hesabını Profil'den siler. Test sonuçları, yanlışları, kişisel ödevleri ve ona yazılan gelişim notları da silinir. Gönderdiği mesajlar, sohbet geçmişi bozulmasın diye adıyla kalır.
 - **Görünüm:** Açık, koyu ya da sistem teması; altı renk; sohbet arka planı (okul amblemi, kareli, çizgili, noktalı ya da kendi fotoğrafın); yazı boyutu. Bu ayarlar her telefonda ayrı saklanır. Uygulama her açılışta okul amblemindeki OAL harflerinin iplik gibi çizildiği kısa bir animasyonla başlar (telefonda hareketi azalt ayarı açıksa gösterilmez).
 - Türkçe ve İngilizce arayüz.
 
@@ -31,6 +37,7 @@ node server.js backup <klasör>              # veritabanı ve dosyaların yedeğ
 node server.js move <kullanıcı> 10-B        # öğrenciyi başka sınıfa taşır (öğretmene birden çok sınıf verilebilir)
 node server.js promote                      # yıl sonu: planı gösterir; promote --yes uygular
 node server.js prune 365                    # 365 günden eski fotoğraf, sesli mesaj ve belgeleri siler
+node server.js remind                       # yarın teslim olan ödevlerin hatırlatmasını hemen gönderir (her akşam kendiliğinden de gider)
 ```
 
 Kodlar tek kullanımlıktır, 7 gün geçerlidir ve `ABCDE-FGHJK` biçiminde yazdırılır. Öğrenci kodu elle yazabilir ya da yanındaki linke dokunabilir. Kodda karışabilecek harfler (O/0, I/1, L) ve Y kullanılmaz; böylece öğrenci kodu O ya da Y ile başlamaz.
@@ -52,7 +59,7 @@ npm start        # http://localhost:3001
 npm test
 ```
 
-Sunucuda `BASE_URL=https://adresin` ayarla ki kodların yanındaki linkler doğru adresi göstersin. Diğer ayarlar: `PORT` (3001), `HOST` (127.0.0.1), `DATA_DIR`.
+Sunucuda `BASE_URL=https://adresin` ayarla ki kodların yanındaki linkler doğru adresi göstersin. Diğer ayarlar: `PORT` (3001), `HOST` (127.0.0.1), `DATA_DIR`. Ayarları EDUCOM klasöründeki `.env` dosyasına (`BASE_URL=https://adresin` gibi satırlar) yazarsan `invite` ve `board add` komutları da doğru adresi yazar; ortam değişkeni verilmişse o geçerli olur.
 
 ## Veriler
 

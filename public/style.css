@@ -331,6 +331,21 @@ label > span:first-child:not(.avatar, .letter) { font-size: .9rem; color: var(--
 .hw.soon { border-left: 4px solid var(--warn); }
 .hw.soon .due { color: var(--warn); font-weight: 700; }
 .hw.over { opacity: .7; }
+.hw.exam { border-left: 4px solid var(--accent); }
+.exam-chip { background: var(--accent); color: var(--on-accent); }
+.hw-test { margin: 0; color: var(--muted); font-size: .88rem; }
+.hw-score { margin: 0; color: var(--ok); font-weight: 700; }
+.hw-action { justify-self: start; }
+.hw-results summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }
+.hw-results ul { display: grid; gap: .2rem; margin: 0; padding: 0; list-style: none; }
+.hw-results li { display: flex; justify-content: space-between; gap: .6rem; padding: .25rem 0; border-bottom: 1px solid var(--line); }
+.hw-results li.missing span:last-child { color: var(--muted); }
+.kinds { display: flex; gap: .4rem; --lvl: var(--accent); }
+.dialog-body fieldset.plain { display: grid; gap: .8rem; }
+/* Grupta mesajı kaç kişinin gördüğü; dokununca liste açılır. */
+.meta .seen { min-height: 0; padding: 0 .15rem; border: 0; border-radius: 4px; background: none; color: inherit; font-size: inherit; text-decoration: underline dotted; }
+.seen-list h3 { margin: 0; font-size: .95rem; }
+.seen-list p { margin: .2rem 0 .6rem; color: var(--muted); }
 .past summary { display: flex; align-items: center; gap: .4rem; min-height: 44px; color: var(--muted); font-weight: 600; cursor: pointer; }
 .past summary::before { content: '›'; display: inline-block; width: 1rem; font-size: 1.4rem; line-height: 1; text-align: center; transition: transform .15s; }
 .past[open] summary::before { transform: rotate(90deg); }

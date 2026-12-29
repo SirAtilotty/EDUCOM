@@ -19,6 +19,10 @@ const fakePush = require('node:http').createServer((req, res) => {
   res.writeHead(pushStatus).end();
 });
 const cli = (...args) => execFileSync(process.execPath, ['server.js', ...args], { cwd: __dirname, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+// Bildirim gönderen komut beklenirken sahte bildirim servisi (bu süreçte) cevap verebilsin diye eşzamansız.
+const cliAsync = (...args) => require('node:util').promisify(require('node:child_process').execFile)(
+  process.execPath, ['server.js', ...args], { cwd: __dirname, env, encoding: 'utf8' }).then((r) => r.stdout);
+const openDb = () => new (require('node:sqlite').DatabaseSync)(path.join(dir, 'educom.db'));
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
 const PASSWORD = 'parola-1234';
 let server;
@@ -152,6 +156,88 @@ test('ödev: öğretmen yalnızca kendi sınıfına verir, yalnızca o sınıf g
   assert.equal((await call(`/api/homework/${made.data.id}`, { cookie: ali.cookie, method: 'DELETE' })).status, 404);
   assert.equal((await call(`/api/homework/${made.data.id}`, { cookie: hoca.cookie, method: 'DELETE' })).status, 200);
   assert.ok(!(await has(ali.cookie)));
+});
+
+test('ödev türü ve kişisel kayıt: yazılı tarihi verilir; öğrencinin kendi kaydını yalnızca kendisi görür', async () => {
+  const base = { classId: class9a.id, subject: 'Fizik', title: '1. yazılı', due: '2099-03-01' };
+  assert.equal((await call('/api/homework', { cookie: hoca.cookie, json: { ...base, kind: 'quiz' } })).status, 400);
+  const exam = (await call('/api/homework', { cookie: hoca.cookie, json: { ...base, kind: 'exam' } })).data;
+  assert.equal(exam.kind, 'exam');
+  const own = { kind: 'homework', subject: 'Kimya', title: 'Kendi çalışmam', due: '2099-03-02' };
+  for (const bad of [{ due: 'yarın' }, { kind: 'x' }, { title: ' ' }]) {
+    assert.equal((await call('/api/homework/own', { cookie: ali.cookie, json: { ...own, ...bad } })).status, 400, JSON.stringify(bad));
+  }
+  const mine = await call('/api/homework/own', { cookie: ali.cookie, json: own });
+  assert.equal(mine.status, 200);
+  const list = async (cookie) => (await call('/api/homework', { cookie })).data;
+  const forAli = await list(ali.cookie);
+  const at = (pred) => forAli.findIndex(pred);
+  assert.ok(at((x) => x.id === exam.id && !x.own) >= 0);
+  assert.ok(at((x) => x.own && x.id === mine.data.id) > at((x) => x.id === exam.id && !x.own)); // teslim tarihine göre sıralı
+  for (const other of [can, hoca]) assert.ok(!(await list(other.cookie)).some((x) => x.own));
+  assert.equal((await call(`/api/homework/own/${mine.data.id}`, { cookie: can.cookie, method: 'DELETE' })).status, 404);
+  assert.equal((await call(`/api/homework/own/${mine.data.id}`, { cookie: ali.cookie, method: 'DELETE' })).status, 200);
+  assert.ok(!(await list(ali.cookie)).some((x) => x.own));
+  await call(`/api/homework/${exam.id}`, { cookie: hoca.cookie, method: 'DELETE' });
+});
+
+test('ödeve bağlı ünite testi: öğretmen kimin çözdüğünü ve ilk denemenin puanını görür, öğrenci yalnızca kendininkini', async () => {
+  const hw = { classId: class9a.id, subject: 'Matematik', title: 'Sayılar testi', due: '2099-04-01', unit: 'Sayılar' };
+  assert.equal((await call('/api/homework', { cookie: hoca.cookie, json: { ...hw, unit: 'Böyle ünite yok' } })).status, 400);
+  assert.equal((await call('/api/homework', { cookie: hoca.cookie, json: { ...hw, subject: 'Fizik' } })).status, 400); // ünite başka dersin
+  const made = (await call('/api/homework', { cookie: hoca.cookie, json: hw })).data;
+  const save = (cookie, correct) => call('/api/quiz/results', { cookie, json: { subject: 'Matematik', unit: 'Sayılar', correct, total: 10 } });
+  assert.equal((await save(ali.cookie, 4)).status, 200);
+  assert.equal((await save(ali.cookie, 10)).status, 200); // ikinci deneme öğretmenin gördüğünü değiştirmez
+  const find = async (cookie) => (await call('/api/homework', { cookie })).data.find((x) => x.id === made.id);
+  const forTeacher = await find(hoca.cookie);
+  const row = (name) => forTeacher.results.find((r) => r.name === name);
+  assert.deepEqual([row('ali').correct, row('ali').total], [4, 10]);
+  assert.equal(row('can').total, null);
+  assert.ok(!forTeacher.results.some((r) => r.name === 'hoca' || r.name === 'ayse')); // öğretmenler sayılmaz
+  const forAli = await find(ali.cookie);
+  assert.equal(forAli.results, undefined);
+  assert.deepEqual([forAli.result.correct, forAli.result.total], [4, 10]);
+  assert.equal((await find(can.cookie)).result, null);
+  // Yarıda bırakılan ödev testi ilk cevaptan başlayarak sayılır; bitmiş ya da ödev olmayan testte yarım sonuç tutulmaz.
+  const part = (cookie, json) => call('/api/quiz/results', { cookie, json: { subject: 'Matematik', unit: 'Sayılar', total: 10, done: false, ...json } });
+  assert.deepEqual((await part(ali.cookie, { correct: 1 })).data, {});
+  const { id } = (await part(can.cookie, { correct: 0 })).data;
+  assert.equal((await part(can.cookie, { correct: 1, id })).data.id, id);
+  assert.equal((await part(ali.cookie, { correct: 9, id })).status, 404); // başkasının satırı
+  assert.deepEqual((await part(can.cookie, { correct: 0 })).data, {}); // ikinci deneme
+  await save(can.cookie, 10);
+  assert.deepEqual([(await find(can.cookie)).result.correct, (await find(can.cookie)).result.total], [1, 10]);
+  openDb().prepare('DELETE FROM quiz_results WHERE user_id = ?').run(can.id);
+  await call(`/api/homework/${made.id}`, { cookie: hoca.cookie, method: 'DELETE' });
+});
+
+test('ödev bildirimi: duyurusuz ödevde sınıfa bildirim gider; teslimden önceki akşam hatırlatma', async () => {
+  const sub = (u, name) => call('/api/push', { cookie: u.cookie, json: { endpoint: `${FAKE_PUSH}/${name}` } });
+  await sub(can, 'odev-can');
+  await sub(veli, 'odev-veli');
+  const settle = () => new Promise((r) => setTimeout(r, 200));
+  const hw = { classId: class9a.id, subject: 'Tarih', title: 'Okuma', due: '2099-05-01' };
+  pushHits.length = 0;
+  const a = (await call('/api/homework', { cookie: hoca.cookie, json: hw })).data;
+  await settle();
+  assert.deepEqual(pushHits.map((x) => x.url), ['/odev-can']); // 10-B'deki veli almaz
+  pushHits.length = 0;
+  const b = (await call('/api/homework', { cookie: hoca.cookie, json: { ...hw, announce: true } })).data;
+  await settle();
+  assert.equal(pushHits.length, 0); // bildirimi duyuru mesajı getirir; telefon iki kez titremesin
+  // Yarın (Türkiye saatiyle) teslim olan sınıf ödevi ve kişisel kayıt hatırlatılır.
+  const tomorrow = new Date(Date.now() + 3 * 3600e3 + 864e5).toISOString().slice(0, 10);
+  const c = (await call('/api/homework', { cookie: hoca.cookie, json: { ...hw, due: tomorrow, announce: true } })).data;
+  const own = (await call('/api/homework/own', { cookie: veli.cookie, json: { kind: 'exam', subject: 'Fizik', title: 'Yazılı', due: tomorrow } })).data;
+  pushHits.length = 0;
+  assert.match(await cliAsync('remind'), /sent to 2 devices/);
+  assert.deepEqual(pushHits.map((x) => x.url).sort(), ['/odev-can', '/odev-veli']);
+  for (const id of [a.id, b.id, c.id]) await call(`/api/homework/${id}`, { cookie: hoca.cookie, method: 'DELETE' });
+  await call(`/api/homework/own/${own.id}`, { cookie: veli.cookie, method: 'DELETE' });
+  for (const [u, name] of [[can, 'odev-can'], [veli, 'odev-veli']]) {
+    await call('/api/push', { cookie: u.cookie, method: 'DELETE', json: { endpoint: `${FAKE_PUSH}/${name}` } });
+  }
 });
 
 test('gelişim notu: yalnızca kendi sınıfındaki öğrenciye; yalnızca o öğrenci görür ve bildirim alır', async () => {
@@ -391,6 +477,29 @@ test('fotoğraf yalnızca üyelere açılır, zararlı tür reddedilir', async (
   assert.equal(gotVoice.headers.get('content-type'), 'audio/webm');
 });
 
+test("iPhone: Safari'nin MP4 sesli mesajı gider; Edge bildirim adresleri yalnızca Microsoft alanında kabul edilir", async () => {
+  const m4a = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypM4A '), Buffer.alloc(20)]);
+  const sent = await call(`/api/convos/${dm}/images`, { cookie: ali.cookie, body: m4a });
+  assert.match(sent.data.image, /\.m4a$/);
+  assert.equal((await call(`/uploads/${sent.data.image}`, { cookie: ayse.cookie })).headers.get('content-type'), 'audio/mp4');
+  // Safari önce ilk iki baytı ister, 206 gelmezse sesi çalmaz.
+  const range = (value) => call(`/uploads/${sent.data.image}`, { cookie: ayse.cookie, headers: { Range: value } });
+  const probe = await range('bytes=0-1');
+  assert.deepEqual([probe.status, probe.headers.get('content-range'), probe.data], [206, `bytes 0-1/${m4a.length}`, m4a.subarray(0, 2)]);
+  assert.deepEqual((await range('bytes=10-')).data, m4a.subarray(10));
+  assert.equal((await range('bytes=9999-')).status, 416);
+  // HEIC fotoğraf ve video ses sanılmaz.
+  for (const mark of ['ftypheic', 'ftypavif', 'ftypisom\0\0\0\0hdlr\0\0\0\0\0\0\0\0vide', 'ftypqt  \0\0\0\0hdlr\0\0\0\0mhlrvide']) {
+    const body = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(mark), Buffer.alloc(20)]);
+    assert.equal((await call(`/api/convos/${dm}/images`, { cookie: ali.cookie, body })).status, 415, mark);
+  }
+  const push = (endpoint, method) => call('/api/push', { cookie: ali.cookie, method, json: { endpoint } });
+  const edge = 'https://wns2-par02p.notify.windows.com/w/?token=abc';
+  assert.equal((await push(edge)).status, 200);
+  await push(edge, 'DELETE'); // gerçek servise istek gitmesin
+  for (const bad of ['https://notify.windows.com.kotu.example/x', 'http://wns2.notify.windows.com/x']) assert.equal((await push(bad)).status, 400, bad);
+});
+
 test('belge: PDF ve Office dosyaları adıyla gider, yalnızca üyelere iner; başka türler reddedilir', async () => {
   const send = (cookie, body, name) => call(`/api/convos/${dm}/images${name === undefined ? '' : `?${new URLSearchParams({ name })}`}`, { cookie, body });
   const zip = (inner) => Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(26), Buffer.from(inner), Buffer.alloc(32)]);
@@ -471,6 +580,9 @@ test('grup: ad değişir, kişi eklenir, üye çıkabilir; özel sohbette olmaz'
   const g = (await call('/api/convos', { cookie: ali.cookie, json: { userIds: [ayse.id, hoca.id], title: 'Eski' } })).data.id;
   assert.equal((await call(`/api/convos/${g}`, { cookie: ali.cookie, method: 'PATCH', json: { title: 'Öğrenci verdi' } })).status, 200);
   assert.equal((await call(`/api/convos/${g}`, { cookie: ayse.cookie, method: 'PATCH', json: { title: 'Yeni' } })).status, 200);
+  // İçinde başka öğrenci olan grupta öğrenci yalnızca okur; adını da değiştiremez.
+  const mixed = (await call('/api/convos', { cookie: hoca.cookie, json: { userIds: [ali.id, can.id], title: 'Proje' } })).data.id;
+  assert.equal((await call(`/api/convos/${mixed}`, { cookie: ali.cookie, method: 'PATCH', json: { title: 'Şaka' } })).status, 403);
   const extra = await register('ekstra', 'teacher', '9-A');
   assert.equal((await call(`/api/convos/${g}/members`, { cookie: ali.cookie, json: { userIds: [extra.id] } })).status, 200);
   const seen = (await call('/api/convos', { cookie: extra.cookie })).data.find((c) => c.id === g);
@@ -592,6 +704,15 @@ test('yönetici şifre sıfırlar ve üye çıkarır', async () => {
   cli('remove', 'giden');
   assert.equal((await call('/api/me', { cookie: login.cookie })).status, 401);
   assert.equal((await call('/api/login', { json: { username: 'giden', password: temp } })).status, 401);
+});
+
+test('çıkarılan kişinin kullanıcı adı yeniden alınabilir; Türkçe harfli sınıf açılır', async () => {
+  const old = await register('geridonen', 'student', '9-Ç');
+  assert.equal(old.classes[0].name, '9-Ç');
+  cli('remove', 'geridonen');
+  const again = await register('geridonen', 'student', '9-Ç');
+  assert.notEqual(again.id, old.id);
+  assert.equal((await call('/api/login', { json: { username: 'geridonen', password: PASSWORD } })).data.id, again.id);
 });
 
 test('yönetim paneli: yönetici kodu Y ile başlar; kod üretir, şifre sıfırlar, sınıf değiştirir, üye çıkarır', async () => {
@@ -732,6 +853,13 @@ test('çeviri: iki dil eşit, kullanılan tüm anahtarlar ve sunucu hata kodlar�
   const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
   const { en, tr } = vm.runInNewContext(`${read('public/i18n.js')};I18N`, { localStorage: { getItem: () => null } });
   assert.deepEqual(Object.keys(tr).sort(), Object.keys(en).sort());
+  // Aynı anahtar iki kez yazılırsa sonraki öncekini sessizce ezer.
+  for (const lang of ['en', 'tr']) {
+    const block = read('public/i18n.js').split(`\n  ${lang}: {`)[1].split('\n  },')[0];
+    const keys = [...block.matchAll(/^ {4}'?([\w.]+)'?:/gm)].map((m) => m[1]);
+    assert.ok(keys.length > 200);
+    assert.equal(new Set(keys).size, keys.length, `${lang}: ${keys.filter((k, i) => keys.indexOf(k) !== i)}`);
+  }
   for (const key of Object.keys(en)) assert.ok(en[key] && tr[key], key);
 
   const html = read('public/index.html');
@@ -786,6 +914,60 @@ test('öğrenci başka sınıfa taşınır, eski sınıf grubundan çıkar', asy
   assert.match(cli('move', 'hoca2', '11-C', '12-C'), /11-C, 12-C/);
 });
 
+test('sınıf grubuna sonradan katılan yalnızca son 30 günü görür; sınıfı güncellenen öğretmen geçmişini kaybetmez', async () => {
+  const say = (body, json = {}) => call(`/api/convos/${class9a.convoId}/messages`, { cookie: hoca.cookie, json: { body, ...json } });
+  const old = (await say('geçen yılın duyurusu')).data;
+  const photo = (await call(`/api/convos/${class9a.convoId}/images`, { cookie: hoca.cookie, body: PNG })).data;
+  const recent = (await say('bu ayın duyurusu')).data;
+  // O ana kadarki bütün mesajlar iki ay öncesine çekilir (sırayla yazıldıkları için tarihleri de sıralı olmalı).
+  const age = (at) => {
+    const db = openDb();
+    db.prepare('UPDATE messages SET at = ? WHERE convo_id = ? AND id <= ?').run(at, class9a.convoId, photo.id);
+    db.close();
+  };
+  age(Date.now() - 60 * 864e5);
+  const ids = async (u) => (await call(`/api/convos/${class9a.convoId}/messages`, { cookie: u.cookie })).data.map((m) => m.id);
+  const yeni = await register('yeniogrenci', 'student', '9-A');
+  const seen = await ids(yeni);
+  assert.ok(seen.includes(recent.id) && !seen.includes(old.id) && !seen.includes(photo.id));
+  assert.equal((await call(`/uploads/${photo.image}`, { cookie: yeni.cookie })).status, 404);
+  assert.equal((await call(`/uploads/${photo.image}`, { cookie: ali.cookie })).status, 200); // eski üye görmeye devam eder
+  const yeniHoca = await register('yenihoca', 'teacher', '9-A');
+  const reply = (id) => call(`/api/convos/${class9a.convoId}/messages`, { cookie: yeniHoca.cookie, json: { body: 'yanıt', replyTo: id } });
+  assert.equal((await reply(old.id)).status, 400); // göremediği mesajdan alıntı yapamaz
+  assert.equal((await reply(recent.id)).status, 200);
+  // Yönetici sınıf ekleyince öğretmenin var olan sınıflarındaki geçmişi kalır.
+  cli('move', 'hoca', '9-A', '10-B', '12-D');
+  assert.ok((await ids(hoca)).includes(old.id));
+  cli('move', 'hoca', '9-A', '10-B');
+  age(Date.now()); // sonraki testler bütün dosyaları bugünden sayar
+});
+
+test('çıkarılan öğrencinin sonucu sınıf ortalamasına girmez; hesabını silenin öğrenme verileri silinir', async () => {
+  const unit = 'Nicelikler ve Değişimler';
+  const score = async () => (await call('/api/quiz?grade=9', { cookie: hoca.cookie })).data.subjects
+    .find((s) => s.subject === 'Matematik').units.find((u) => u.name === unit).score || { students: 0 };
+  const save = (u, correct) => call('/api/quiz/results', { cookie: u.cookie, json: { subject: 'Matematik', unit, correct, total: 10 } });
+  const before = (await score()).students;
+  const gidecek = await register('gidecek');
+  const kalan = await register('kalan');
+  await save(gidecek, 2);
+  await save(kalan, 8);
+  assert.equal((await score()).students, before + 2);
+  cli('remove', 'gidecek');
+  assert.equal((await score()).students, before + 1);
+
+  await call('/api/homework/own', { cookie: kalan.cookie, json: { kind: 'homework', subject: 'Fizik', title: 'x', due: '2099-01-01' } });
+  await call('/api/notes', { cookie: hoca.cookie, json: { studentId: kalan.id, subject: 'Fizik', level: 3, body: 'iyi' } });
+  assert.equal((await call('/api/me', { cookie: kalan.cookie, method: 'DELETE', json: { password: PASSWORD } })).status, 200);
+  const db = openDb();
+  const left = ['quiz_results WHERE user_id', 'own_homework WHERE user_id', 'notes WHERE student_id', 'mistakes WHERE user_id']
+    .map((q) => db.prepare(`SELECT COUNT(*) AS n FROM ${q} = ?`).get(kalan.id).n);
+  db.close();
+  assert.deepEqual(left, [0, 0, 0, 0]);
+  assert.equal((await score()).students, before);
+});
+
 test('eski fotoğraf ve sesler süreyle silinir', async () => {
   assert.throws(() => cli('prune', 'x'));
   assert.match(cli('prune', '1'), /^0 photos/); // hepsi bugünden
@@ -803,4 +985,63 @@ test('yıl sonu: önce plan gösterilir; --yes ile öğrenciler bir üst sınıf
   assert.equal((await call('/api/me', { cookie: veli.cookie })).data.classes[0].name, '11-B');
   assert.equal((await call('/api/me', { cookie: mezun.cookie })).status, 401);
   assert.ok((await call('/api/me', { cookie: hoca.cookie })).data.classes.some((c) => c.name === '9-A')); // öğretmen yerinde
+});
+
+const boardToken = (name) => /kur \S+ ([0-9a-f]{64})/.exec(cli('board', 'add', name))[1];
+
+test('EDUCOM ETA: tahtadaki kodu yazan dosya gönderir; tahta yalnızca kendi dosyasını indirir, onaylayınca silinir', async () => {
+  const auth = { Authorization: `Bearer ${boardToken('10-B Tahtası')}` };
+  assert.equal((await call('/api/board', { headers: { Authorization: `Bearer ${'0'.repeat(64)}` } })).status, 401);
+  const first = await call('/api/board', { headers: auth });
+  assert.match(first.data.code, /^\d{6}$/);
+  assert.deepEqual(first.data.files, []);
+
+  const pdf = Buffer.from('%PDF-1.4 tahta belgesi');
+  assert.equal((await call('/api/board/files?name=a.pdf', { cookie: veli.cookie, body: pdf })).status, 403);
+  assert.equal((await call('/api/board/pair', { cookie: veli.cookie, json: { code: 'abc' } })).status, 400);
+  const pair = await call('/api/board/pair', { cookie: veli.cookie, json: { code: first.data.code.replace(/^(\d{3})/, '$1 ') } });
+  assert.equal(pair.status, 200);
+  assert.equal(pair.data.board, '10-B Tahtası');
+  assert.equal((await call('/api/board/pair', { cookie: veli.cookie })).data.board, '10-B Tahtası');
+  // Kod süresi dolana dek değişmez: sınıftaki ikinci kişi de aynı kodla bağlanır.
+  assert.equal((await call('/api/board/pair', { cookie: can.cookie, json: { code: first.data.code } })).status, 200);
+  assert.equal((await call('/api/board', { headers: auth })).data.code, first.data.code);
+  openDb().prepare('UPDATE boards SET code_expires = 0').run();
+  assert.notEqual((await call('/api/board', { headers: auth })).data.code, first.data.code);
+
+  // Masaüstünde çalıştırılabilen dosya gidemez; ad yol parçalarından temizlenir.
+  const launcher = Buffer.from('[Desktop Entry]\nType=Application\nExec=rm -rf ~\n');
+  assert.equal((await call('/api/board/files?name=sunum.desktop', { cookie: veli.cookie, body: launcher })).status, 415);
+  const sent = await call(`/api/board/files?name=${encodeURIComponent('../../.gizli/sunum.exe')}`, { cookie: veli.cookie, body: pdf });
+  assert.equal(sent.status, 200);
+  assert.equal(sent.data.name, 'gizlisunum.pdf');
+
+  const [item] = (await call('/api/board', { headers: auth })).data.files;
+  assert.deepEqual({ name: item.name, sender: item.sender }, { name: 'gizlisunum.pdf', sender: 'veli (veli)' });
+  const other = { Authorization: `Bearer ${boardToken('9-A')}` };
+  assert.equal((await call(`/api/board/files/${item.id}`, { headers: other })).status, 404);
+  assert.equal((await call(`/api/board/files/${item.id}`, { cookie: veli.cookie })).status, 401);
+  assert.deepEqual((await call(`/api/board/files/${item.id}`, { headers: auth })).data, pdf);
+  assert.equal((await call(`/api/board/files/${item.id}`, { headers: auth, method: 'DELETE' })).status, 200);
+  assert.deepEqual((await call('/api/board', { headers: auth })).data.files, []);
+  assert.equal(openDb().prepare('SELECT count(*) AS n FROM board_files').get().n, 0);
+
+  assert.equal((await call('/api/board/pair', { cookie: veli.cookie, method: 'DELETE' })).status, 200);
+  assert.equal((await call('/api/board/files?name=a.pdf', { cookie: veli.cookie, body: pdf })).status, 403);
+});
+
+test('EDUCOM ETA: beş yanlış koddan sonra doğru kod da kabul edilmez', async () => {
+  const auth = { Authorization: `Bearer ${boardToken('11-C')}` };
+  const u = await register('etakilit');
+  for (let i = 0; i < 5; i++) assert.equal((await call('/api/board/pair', { cookie: u.cookie, json: { code: 'yanlis' } })).status, 400);
+  const { code } = (await call('/api/board', { headers: auth })).data;
+  assert.equal((await call('/api/board/pair', { cookie: u.cookie, json: { code } })).status, 429);
+});
+
+test('EDUCOM ETA: tahta listelenir ve silinir', () => {
+  const list = cli('board', 'list');
+  assert.match(list, /10-B Tahtası/);
+  const id = /^(\d+) {2}9-A/m.exec(list)[1];
+  assert.match(cli('board', 'remove', id), /removed/);
+  assert.doesNotMatch(cli('board', 'list'), /^\d+ {2}9-A/m);
 });
